@@ -1,0 +1,172 @@
+import { useMemo, useState } from 'react';
+import {
+  AudioLines, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Compass,
+  Disc3, Headphones, Heart, Mail, Menu, Music2, Play, Search, Send, Sparkles,
+  Volume2, X
+} from 'lucide-react';
+
+type Track = {
+  id: number; title: string; artist: string; genre: string; mood: string[];
+  cover: string; year: string; duration: string; match: number; reason: string;
+  story: string; sound: string; sourceNote: string;
+};
+
+const tracks: Track[] = [
+  {
+    id: 1, title: 'The Quiet Between', artist: 'Mira Sol', genre: 'Indie alternative',
+    mood: ['Dreamy', 'Atmospheric', 'Late night'],
+    cover: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1400&q=85',
+    year: '2024', duration: '3:42', match: 96,
+    reason: 'Your taste profile leans toward spacious alternative production, intimate vocals and slow-building melodies. This demo pick brings those elements together without leaning on familiar chart sounds.',
+    story: 'Artist background and recording details will appear here only after SONORA finds verifiable interviews, artist notes or release documentation. This sample story is intentionally marked as illustrative.',
+    sound: 'Soft-focus guitar textures, restrained percussion and a vocal that sits close to the listener. The arrangement leaves room for the melody to unfold.',
+    sourceNote: 'Illustrative demo content — not a verified artist or release.'
+  },
+  {
+    id: 2, title: 'Paper Moons', artist: 'Northbound June', genre: 'Dream pop',
+    mood: ['Hazy', 'Warm', 'Reflective'],
+    cover: 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85',
+    year: '2023', duration: '4:08', match: 92,
+    reason: 'A close match for the hazy, melodic side of your profile, with a gentler tempo and layered atmosphere.',
+    story: 'A researched artist story will be attached when reliable source material is available. This is placeholder copy for the interface.',
+    sound: 'Airy synth layers, soft guitar and a patient rhythm section.',
+    sourceNote: 'Illustrative demo content — not a verified artist or release.'
+  },
+  {
+    id: 3, title: 'Blue Hour', artist: 'August Motel', genre: 'Alternative R&B',
+    mood: ['Minimal', 'Nocturnal', 'Soulful'],
+    cover: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1000&q=85',
+    year: '2025', duration: '3:19', match: 89,
+    reason: 'Your saved-music signals suggest you enjoy understated arrangements and expressive vocal performances.',
+    story: 'SONORA will cite interviews and official artist material here rather than generating unsupported biography.',
+    sound: 'Muted electronic percussion, warm low-end and a close, expressive vocal.',
+    sourceNote: 'Illustrative demo content — not a verified artist or release.'
+  }
+];
+
+function App() {
+  const [active, setActive] = useState('Discover');
+  const [selected, setSelected] = useState<Track>(tracks[0]);
+  const [saved, setSaved] = useState<number[]>([]);
+  const [liked, setLiked] = useState<number[]>([]);
+  const [query, setQuery] = useState('');
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
+  const [email, setEmail] = useState('');
+  const [subscribed, setSubscribed] = useState(false);
+
+  const visibleTracks = useMemo(() => {
+    const base = active === 'Your vault' ? tracks.filter(t => saved.includes(t.id)) : tracks;
+    return base.filter(t => (t.title + t.artist + t.genre).toLowerCase().includes(query.toLowerCase()));
+  }, [active, saved, query]);
+
+  const toggle = (id: number, list: number[], setter: (v: number[]) => void) =>
+    setter(list.includes(id) ? list.filter(x => x !== id) : [...list, id]);
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
+        <div className="brand-lockup">
+          <div className="brand-mark"><AudioLines size={21} strokeWidth={1.8}/></div>
+          <span>SONORA<span className="brand-dot">.</span></span>
+          <button className="icon-button mobile-close" onClick={() => setMobileNav(false)} aria-label="Close menu"><X size={18}/></button>
+        </div>
+        <div className="side-label">YOUR SPACE</div>
+        <nav className="main-nav">
+          <button className={active === 'Discover' ? 'nav-item active' : 'nav-item'} onClick={() => {setActive('Discover');setMobileNav(false)}}><Compass size={18}/> Discover <span className="nav-indicator"/></button>
+          <button className={active === 'Your vault' ? 'nav-item active' : 'nav-item'} onClick={() => {setActive('Your vault');setMobileNav(false)}}><Bookmark size={18}/> Your vault <span className="nav-count">{saved.length || ''}</span></button>
+          <button className={active === 'Liked songs' ? 'nav-item active' : 'nav-item'} onClick={() => {setActive('Liked songs');setMobileNav(false)}}><Heart size={18}/> Liked songs</button>
+        </nav>
+        <div className="side-divider"/>
+        <div className="side-label">YOUR SOUND</div>
+        <div className="taste-card">
+          <div className="taste-icon"><Sparkles size={16}/></div>
+          <div><strong>Taste profile</strong><span>Still getting to know you</span></div>
+          <ChevronRight size={15} className="taste-arrow"/>
+        </div>
+        <div className="side-spacer"/>
+        <div className="newsletter-mini">
+          <div className="newsletter-icon"><Mail size={17}/></div>
+          <strong>A little music in your inbox.</strong>
+          <p>Five discoveries, thoughtfully picked. No noise.</p>
+          <button onClick={() => document.getElementById('newsletter')?.scrollIntoView({behavior:'smooth'})}>Set up your digest <ChevronRight size={14}/></button>
+        </div>
+        <div className="profile-row">
+          <div className="avatar">S</div><div><strong>Listener</strong><span>Free account</span></div><ChevronDown size={15}/>
+        </div>
+      </aside>
+
+      {mobileNav && <button className="nav-scrim" aria-label="Close navigation" onClick={() => setMobileNav(false)}/>}
+
+      <main className="main-content">
+        <header className="topbar">
+          <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={20}/></button>
+          <div className="breadcrumb">YOUR SPACE <span>/</span> <b>{active.toUpperCase()}</b></div>
+          <div className="top-actions">
+            <div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a sound, an artist..." /><kbd>⌘ K</kbd></div>
+            <button className="connect-button" onClick={()=>alert('Spotify connection will be enabled after approved API access and consent are configured.')}><Disc3 size={16}/> Connect Spotify</button>
+          </div>
+        </header>
+
+        <div className="content-wrap">
+          <section className="welcome-row">
+            <div><div className="eyebrow"><span className="eyebrow-line"/> MONDAY'S EDITION <span className="eyebrow-line"/></div><h1>{active === 'Your vault' ? 'Kept close.' : active === 'Liked songs' ? 'Your kind of sound.' : <>A world of music<br/><em>waiting to be found.</em></>}</h1><p className="welcome-copy">Less scrolling. More <span>“how have I never heard this?”</span></p></div>
+            <div className="edition-note"><span className="edition-spark">✳</span><span>CURATED FOR THE<br/><b>CURIOUS LISTENER</b></span></div>
+          </section>
+
+          {active === 'Discover' && (
+            <>
+              <section className="feature-section">
+                <div className="section-heading"><div><span className="section-kicker">THE ONE TO KNOW</span><h2>Today's hidden gem</h2></div><span className="issue-number">NO. 001 <span>—</span> THE DAILY FIND</span></div>
+                <article className="feature-card">
+                  <div className="feature-art-wrap"><img className="feature-art" src={selected.cover} alt="Atmospheric illustrative album artwork"/><div className="art-grain"/><div className="art-caption">SONORA<br/>DISCOVERY SERIES</div><div className="art-index">01 <span>/</span> 05</div></div>
+                  <div className="feature-info">
+                    <div className="feature-topline"><span className="match-pill"><Sparkles size={12}/> {selected.match}% TASTE MATCH</span><span className="muted-small">ILLUSTRATIVE PICK</span></div>
+                    <div className="track-meta">{selected.genre.toUpperCase()} <span>·</span> {selected.year}</div>
+                    <h3>{selected.title}</h3><div className="artist-name">{selected.artist}</div>
+                    <div className="mood-row">{selected.mood.map(m=><span key={m}>{m}</span>)}</div>
+                    <div className="feature-rule"/>
+                    <div className="why-block"><div className="why-icon"><Sparkles size={15}/></div><div><h4>Why we think you'll love it</h4><p>{selected.reason}</p></div></div>
+                    <div className="feature-actions"><button className="listen-button" onClick={()=>alert('Listening links will appear when a verified catalogue match is connected.')}><Play size={15} fill="currentColor"/> Find this track</button><button className={saved.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,saved,setSaved)} aria-label="Save track">{saved.includes(selected.id)?<Check size={17}/>:<Bookmark size={17}/>}</button><button className={liked.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,liked,setLiked)} aria-label="Like track"><Heart size={17} fill={liked.includes(selected.id)?'currentColor':'none'}/></button></div>
+                    <div className="story-link" onClick={()=>setStoryOpen(!storyOpen)} role="button" tabIndex={0}><span><span className="story-link-icon"><Music2 size={14}/></span> The story behind the sound</span><ChevronRight size={16} className={storyOpen?'rotated':''}/></div>
+                    {storyOpen && <div className="story-expanded"><p>{selected.story}</p><small>{selected.sourceNote}</small></div>}
+                  </div>
+                </article>
+              </section>
+
+              <section className="discovery-section">
+                <div className="section-heading compact"><div><span className="section-kicker">FOLLOW THE FEELING</span><h2>More worth discovering</h2></div><button className="text-link" onClick={()=>setQuery('')}>Explore all <ChevronRight size={15}/></button></div>
+                <div className="track-grid">
+                  {visibleTracks.filter(t=>t.id!==selected.id).map((track,i)=><article className="track-card" key={track.id}>
+                    <button className="cover-button" onClick={()=>setSelected(track)}><img src={track.cover} alt="Illustrative album artwork"/><span className="cover-play"><Play size={17} fill="currentColor"/></span><span className="cover-number">0{i+2}</span></button>
+                    <div className="track-card-info"><div className="track-card-top"><span>{track.genre}</span><button className={saved.includes(track.id)?'tiny-save saved':'tiny-save'} onClick={()=>toggle(track.id,saved,setSaved)} aria-label="Save">{saved.includes(track.id)?<Check size={15}/>:<Bookmark size={15}/>}</button></div><h3 onClick={()=>setSelected(track)}>{track.title}</h3><p>{track.artist}</p><div className="card-bottom"><span>{track.mood[0]} · {track.duration}</span><span className="match-small">{track.match}% match</span></div></div>
+                  </article>)}
+                  {visibleTracks.length===0 && <div className="empty-state">Nothing in this collection yet. Save a discovery to start your vault.</div>}
+                </div>
+              </section>
+            </>
+          )}
+
+          {(active === 'Your vault' || active === 'Liked songs') && (
+            <section className="discovery-section library-section"><div className="section-heading compact"><div><span className="section-kicker">YOUR COLLECTION</span><h2>{active}</h2></div><span className="issue-number">{visibleTracks.length} SAVED</span></div><div className="track-grid">{(active==='Liked songs'?tracks.filter(t=>liked.includes(t.id)):visibleTracks).map((track,i)=><article className="track-card" key={track.id}><button className="cover-button" onClick={()=>setSelected(track)}><img src={track.cover} alt="Illustrative album artwork"/><span className="cover-play"><Play size={17} fill="currentColor"/></span></button><div className="track-card-info"><span className="track-card-genre">{track.genre}</span><h3 onClick={()=>setSelected(track)}>{track.title}</h3><p>{track.artist}</p><div className="card-bottom"><span>{track.mood[0]}</span><button className="tiny-save saved" onClick={()=>toggle(track.id,active==='Liked songs'?liked:saved,active==='Liked songs'?setLiked:setSaved)}><X size={14}/></button></div></div></article>)}</div>{(active==='Liked songs'?liked.length:saved.length)===0&&<div className="empty-state">Your collection is waiting. Save a song that speaks to you.</div>}</section>
+          )}
+
+          <section className="newsletter-section" id="newsletter"><div className="newsletter-mark"><Mail size={21}/></div><div className="newsletter-copy"><span className="section-kicker">THE DAILY FIVE</span><h2>Good music finds its way.</h2><p>Five considered discoveries, delivered when you want them. Always personal. Never noisy.</p></div><form className="newsletter-form" onSubmit={e=>{e.preventDefault();if(email.includes('@'))setSubscribed(true)}}><div className="email-input"><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Your email address"/><button aria-label="Subscribe"><Send size={16}/></button></div><small>{subscribed?<><Check size={12}/> You're on the list (demo state).</>:'A quiet little email. Unsubscribe whenever.'}</small></form></section>
+          <footer className="footer"><span>SONORA<span className="brand-dot">.</span> <small>MADE FOR THE MUSICALLY CURIOUS.</small></span><span>DISCOVER DEEPER. LISTEN CLOSER.</span></footer>
+        </div>
+      </main>
+
+      <aside className="right-rail">
+        <div className="rail-top"><span>YOUR LISTENING ROOM</span><button className="icon-button" aria-label="More options"><Volume2 size={17}/></button></div>
+        <div className="rail-art"><img src={selected.cover} alt="Selected discovery artwork"/><div className="rail-art-overlay"><span>NOW EXPLORING</span><AudioLines size={19}/></div></div>
+        <div className="rail-track"><span className="section-kicker">ON YOUR RADAR</span><h3>{selected.title}</h3><p>{selected.artist}</p><div className="rail-moods">{selected.mood.map(m=><span key={m}>{m}</span>)}</div></div>
+        <div className="rail-divider"/>
+        <div className="rail-insight"><div className="rail-insight-head"><Sparkles size={15}/><span>THE SONORA NOTE</span></div><p>{selected.sound}</p><div className="sound-bars">{Array.from({length:26},(_,i)=><i key={i} style={{height:`${12+((i*17+selected.id*11)%31)}px`}}/>)}</div><span className="rail-caption">A LITTLE CONTEXT FOR YOUR NEXT LISTEN</span></div>
+        <div className="rail-bottom"><div className="mini-stat"><span>DISCOVERED</span><b>01 <small>/ 05</small></b></div><div className="mini-stat"><span>YOUR MATCH</span><b>{selected.match}<small>%</small></b></div></div>
+        <div className="rail-footnote"><Headphones size={14}/> Good things take a little listening.</div>
+      </aside>
+    </div>
+  );
+}
+
+export default App;
