@@ -52,6 +52,11 @@ class RankRequest(BaseModel):
     candidates: list[CandidateInput]
 
 
+class DiscoverySearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    profile: ProfileInput = Field(default_factory=ProfileInput)
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "sonora-intelligence", "version": "0.2.0"}
@@ -76,6 +81,41 @@ async def search_catalog(
         "playback_note": "Catalogue matches are metadata records, not playable audio.",
         "count": len(tracks),
         "tracks": tracks,
+    }
+
+
+@app.post("/v1/discover/search")
+async def discover_search(request: DiscoverySearchRequest):
+    """Search catalogue metadata, then rank it against explicitly supplied taste."""
+    try:
+        tracks = await musicbrainz_catalog.search_recordings(request.query, 20)
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="The music metadata provider is temporarily unavailable.",
+        ) from exc
+
+    profile = TasteProfile(**request.profile.model_dump())
+    ranked = []
+    for track in tracks:
+        candidate = MusicCandidate(
+            title=track["title"],
+            artist=track["artist"],
+            genres=tuple(track.get("genres", [])),
+        )
+        result = rank_candidate(profile, candidate)
+        result["why_recommended"] = explain_recommendation(result)
+        result["catalogue"] = track
+        ranked.append(result)
+    ranked.sort(key=lambda item: item["match_score"], reverse=True)
+    return {
+        "provider": "MusicBrainz",
+        "count": len(ranked),
+        "recommendations": ranked,
+        "personalization_note": (
+            "Ranking uses only the taste preferences supplied in this request. "
+            "MusicBrainz does not provide personal listening history or verified mood descriptors."
+        ),
     }
 
 
