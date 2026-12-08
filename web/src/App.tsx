@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AudioLines, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Compass,
   Disc3, Headphones, Heart, Mail, Menu, Music2, Play, Search, Send, Sparkles,
@@ -6,14 +6,14 @@ import {
 } from 'lucide-react';
 
 type Track = {
-  id: number; title: string; artist: string; genre: string; mood: string[];
+  id: string; title: string; artist: string; genre: string; mood: string[];
   cover: string; year: string; duration: string; match: number; reason: string;
-  story: string; sound: string; sourceNote: string;
+  story: string; sound: string; sourceNote: string; providerUrl?: string;
 };
 
 const tracks: Track[] = [
   {
-    id: 1, title: 'The Quiet Between', artist: 'Mira Sol', genre: 'Indie alternative',
+    id: 'demo-1', title: 'The Quiet Between', artist: 'Mira Sol', genre: 'Indie alternative',
     mood: ['Dreamy', 'Atmospheric', 'Late night'],
     cover: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1400&q=85',
     year: '2024', duration: '3:42', match: 96,
@@ -23,7 +23,7 @@ const tracks: Track[] = [
     sourceNote: 'Illustrative demo content — not a verified artist or release.'
   },
   {
-    id: 2, title: 'Paper Moons', artist: 'Northbound June', genre: 'Dream pop',
+    id: 'demo-2', title: 'Paper Moons', artist: 'Northbound June', genre: 'Dream pop',
     mood: ['Hazy', 'Warm', 'Reflective'],
     cover: 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85',
     year: '2023', duration: '4:08', match: 92,
@@ -33,7 +33,7 @@ const tracks: Track[] = [
     sourceNote: 'Illustrative demo content — not a verified artist or release.'
   },
   {
-    id: 3, title: 'Blue Hour', artist: 'August Motel', genre: 'Alternative R&B',
+    id: 'demo-3', title: 'Blue Hour', artist: 'August Motel', genre: 'Alternative R&B',
     mood: ['Minimal', 'Nocturnal', 'Soulful'],
     cover: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1000&q=85',
     year: '2025', duration: '3:19', match: 89,
@@ -47,20 +47,53 @@ const tracks: Track[] = [
 function App() {
   const [active, setActive] = useState('Discover');
   const [selected, setSelected] = useState<Track>(tracks[0]);
-  const [saved, setSaved] = useState<number[]>([]);
-  const [liked, setLiked] = useState<number[]>([]);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [liked, setLiked] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [storyOpen, setStoryOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [catalogueTracks, setCatalogueTracks] = useState<Track[]>([]);
+  const [catalogueStatus, setCatalogueStatus] = useState<'idle'|'loading'|'ready'|'empty'|'error'>('idle');
+  const [catalogueMessage, setCatalogueMessage] = useState('');
+
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) { setCatalogueTracks([]); setCatalogueStatus('idle'); setCatalogueMessage(''); return; }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setCatalogueStatus('loading');
+      try {
+        const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+        const response = await fetch(`${base}/v1/catalog/search?q=${encodeURIComponent(term)}&limit=12`, { signal: controller.signal });
+        if (!response.ok) throw new Error('Catalogue search is temporarily unavailable.');
+        const payload = await response.json();
+        const mapped: Track[] = (payload.tracks || []).map((item: any, index: number) => ({
+          id: String(item.id), title: item.title, artist: item.artist, genre: (item.genres || []).slice(0,2).join(' / ') || 'Genre not tagged',
+          mood: ['Catalogue result'], cover: tracks[index % tracks.length].cover, year: item.release_date?.slice(0,4) || 'Release date unknown',
+          duration: item.duration_ms ? `${Math.floor(item.duration_ms/60000)}:${String(Math.floor((item.duration_ms%60000)/1000)).padStart(2,'0')}` : 'Duration unknown',
+          match: 0, reason: 'This is a catalogue search result, not a personalized recommendation. Add taste preferences to receive a reasoned match.',
+          story: 'No verified artist or recording story is available for this result yet. SONORA will only publish a creation story when it can attach reliable source evidence.',
+          sound: 'Catalogue metadata found. SONORA has not yet verified musical characteristics for this recording.',
+          sourceNote: 'Metadata supplied by MusicBrainz. Not a playable audio link.', providerUrl: item.provider_url
+        }));
+        setCatalogueTracks(mapped); setCatalogueStatus(mapped.length ? 'ready' : 'empty');
+        setCatalogueMessage(mapped.length ? `${mapped.length} catalogue matches · MusicBrainz metadata` : 'No catalogue matches found. Try another title or artist.');
+      } catch (error) {
+        if ((error as Error).name !== 'AbortError') { setCatalogueStatus('error'); setCatalogueMessage('Could not reach the catalogue service. Start the SONORA API or check its deployment URL.'); setCatalogueTracks([]); }
+      }
+    }, 350);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [query]);
 
   const visibleTracks = useMemo(() => {
-    const base = active === 'Your vault' ? tracks.filter(t => saved.includes(t.id)) : tracks;
+    const source = query.trim().length >= 2 ? catalogueTracks : tracks;
+    const base = active === 'Your vault' ? source.filter(t => saved.includes(t.id)) : active === 'Liked songs' ? source.filter(t => liked.includes(t.id)) : source;
     return base.filter(t => (t.title + t.artist + t.genre).toLowerCase().includes(query.toLowerCase()));
-  }, [active, saved, query]);
+  }, [active, saved, liked, query, catalogueTracks]);
 
-  const toggle = (id: number, list: number[], setter: (v: number[]) => void) =>
+  const toggle = (id: string, list: string[], setter: (v: string[]) => void) =>
     setter(list.includes(id) ? list.filter(x => x !== id) : [...list, id]);
 
   return (
@@ -103,8 +136,8 @@ function App() {
           <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={20}/></button>
           <div className="breadcrumb">YOUR SPACE <span>/</span> <b>{active.toUpperCase()}</b></div>
           <div className="top-actions">
-            <div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a sound, an artist..." /><kbd>⌘ K</kbd></div>
-            <button className="connect-button" onClick={()=>alert('Spotify connection will be enabled after approved API access and consent are configured.')}><Disc3 size={16}/> Connect Spotify</button>
+            <div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search real songs & artists..." aria-label="Search songs and artists" /><kbd>⌘ K</kbd></div>
+            <button className="connect-button" onClick={()=>setCatalogueMessage('Spotify is not connected yet. SONORA needs approved Spotify API access and explicit account consent before importing listening taste.')}><Disc3 size={16}/> Connect Spotify</button>
           </div>
         </header>
 
@@ -121,18 +154,20 @@ function App() {
                 <article className="feature-card">
                   <div className="feature-art-wrap"><img className="feature-art" src={selected.cover} alt="Atmospheric illustrative album artwork"/><div className="art-grain"/><div className="art-caption">SONORA<br/>DISCOVERY SERIES</div><div className="art-index">01 <span>/</span> 05</div></div>
                   <div className="feature-info">
-                    <div className="feature-topline"><span className="match-pill"><Sparkles size={12}/> {selected.match}% TASTE MATCH</span><span className="muted-small">ILLUSTRATIVE PICK</span></div>
+                    <div className="feature-topline"><span className="match-pill"><Sparkles size={12}/> {selected.match}% TASTE MATCH</span><span className="muted-small">{selected.id.startsWith('musicbrainz:') ? 'CATALOGUE RESULT' : 'DEMO PICK'}</span></div>
                     <div className="track-meta">{selected.genre.toUpperCase()} <span>·</span> {selected.year}</div>
                     <h3>{selected.title}</h3><div className="artist-name">{selected.artist}</div>
                     <div className="mood-row">{selected.mood.map(m=><span key={m}>{m}</span>)}</div>
                     <div className="feature-rule"/>
                     <div className="why-block"><div className="why-icon"><Sparkles size={15}/></div><div><h4>Why we think you'll love it</h4><p>{selected.reason}</p></div></div>
-                    <div className="feature-actions"><button className="listen-button" onClick={()=>alert('Listening links will appear when a verified catalogue match is connected.')}><Play size={15} fill="currentColor"/> Find this track</button><button className={saved.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,saved,setSaved)} aria-label="Save track">{saved.includes(selected.id)?<Check size={17}/>:<Bookmark size={17}/>}</button><button className={liked.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,liked,setLiked)} aria-label="Like track"><Heart size={17} fill={liked.includes(selected.id)?'currentColor':'none'}/></button></div>
+                    <div className="feature-actions">{selected.providerUrl ? <a className="listen-button" href={selected.providerUrl} target="_blank" rel="noreferrer"><Music2 size={15}/> View catalogue record</a> : <button className="listen-button" disabled title="Demo track only"><Play size={15} fill="currentColor"/> Playback unavailable</button>}<button className={saved.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,saved,setSaved)} aria-label="Save track">{saved.includes(selected.id)?<Check size={17}/>:<Bookmark size={17}/>}</button><button className={liked.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,liked,setLiked)} aria-label="Like track"><Heart size={17} fill={liked.includes(selected.id)?'currentColor':'none'}/></button></div>
                     <div className="story-link" onClick={()=>setStoryOpen(!storyOpen)} role="button" tabIndex={0}><span><span className="story-link-icon"><Music2 size={14}/></span> The story behind the sound</span><ChevronRight size={16} className={storyOpen?'rotated':''}/></div>
-                    {storyOpen && <div className="story-expanded"><p>{selected.story}</p><small>{selected.sourceNote}</small></div>}
+                    {storyOpen && <div className="story-expanded"><p>{selected.story}</p><small>{selected.sourceNote}</small>{selected.providerUrl && <p><a href={selected.providerUrl} target="_blank" rel="noreferrer">Open source catalogue record ↗</a></p>}</div>}
                   </div>
                 </article>
               </section>
+
+              {query.trim().length >= 2 && <div className="catalogue-status" role="status">{catalogueStatus === 'loading' ? 'Searching the music catalogue…' : catalogueMessage}</div>}
 
               <section className="discovery-section">
                 <div className="section-heading compact"><div><span className="section-kicker">FOLLOW THE FEELING</span><h2>More worth discovering</h2></div><button className="text-link" onClick={()=>setQuery('')}>Explore all <ChevronRight size={15}/></button></div>
