@@ -429,7 +429,12 @@ private fun TrackDetail(
         }
         item {
             Text("LISTENING NOTE", color = Gold, fontSize = 9.sp, letterSpacing = 1.5.sp)
-            Text(if (track.demo) "This is an illustrative sample. It cannot be played." else "This is catalogue metadata, not audio. Open Spotify to find the recording.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("This is catalogue metadata, not audio. SONORA does not host or stream recordings. Open Spotify to find the recording.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            if (!track.providerUrl.isNullOrBlank()) {
+                TextButton(onClick = {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                }) { Text("CATALOGUE SOURCE", color = Gold, fontSize = 10.sp, letterSpacing = 1.sp) }
+            }
         }
     }
 }
