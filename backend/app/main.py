@@ -1,7 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+import httpx
 
+from app.catalog.musicbrainz import MusicBrainzCatalog
 from app.intelligence.engine import (
     MusicCandidate, TasteProfile, explain_recommendation, rank_candidate,
 )
@@ -9,8 +11,10 @@ from app.intelligence.engine import (
 app = FastAPI(
     title="SONORA Intelligence",
     description="Independent lightweight music-discovery intelligence service.",
-    version="0.1.0",
+    version="0.2.0",
 )
+
+musicbrainz_catalog = MusicBrainzCatalog()
 
 app.add_middleware(
     CORSMiddleware,
@@ -45,7 +49,29 @@ class RankRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "sonora-intelligence", "version": "0.1.0"}
+    return {"status": "ok", "service": "sonora-intelligence", "version": "0.2.0"}
+
+
+@app.get("/v1/catalog/search")
+async def search_catalog(
+    q: str = Query(min_length=2, max_length=120),
+    limit: int = Query(default=12, ge=1, le=25),
+):
+    """Search real recording metadata; MusicBrainz results are not playback links."""
+    try:
+        tracks = await musicbrainz_catalog.search_recordings(q, limit)
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="The music metadata provider is temporarily unavailable.",
+        ) from exc
+    return {
+        "provider": "MusicBrainz",
+        "attribution": "Metadata supplied by MusicBrainz",
+        "playback_note": "Catalogue matches are metadata records, not playable audio.",
+        "count": len(tracks),
+        "tracks": tracks,
+    }
 
 
 @app.post("/v1/discover/rank")
