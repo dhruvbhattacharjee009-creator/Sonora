@@ -18,6 +18,7 @@ SONORA is an independent music-discovery product for web and Android (PWA-first)
 - First live metadata adapter: MusicBrainz recording search and recommendation ranking at `POST /v1/discover/search`.
 - Browser search now uses the live catalogue API; listener-entered genre, mood and sound preferences are stored locally and passed to the independent ranking service.
 - Saved and liked catalogue IDs persist in the browser's local storage.
+- Track-level **Listen on Spotify** actions open Spotify search results for the selected artist and title; the user can choose the exact recording in Spotify. SONORA does not stream or host audio.
 - Unit tests and CI workflow.
 - Clearly labelled illustrative demo catalogue; live catalogue integrations are intentionally not fabricated.
 
@@ -55,7 +56,7 @@ pytest
 - `.github/workflows/`: build and test automation.
 
 ## Important integration notes
-Spotify API access is subject to Spotify's current developer terms, eligibility rules, scopes and approval requirements. Current Development Mode requires the app owner to have Spotify Premium and limits each app to five authorized users; available endpoints are restricted and can change. A PKCE-based user connection must be explicitly authorized and configured with a real Spotify Client ID. The app must not scrape Spotify or infer access to restricted listening data. Do not enable the connect control until the developer app is eligible, configured, and the required scopes are confirmed. Artist-story claims must include source URLs and evidence snippets before being presented as verified. MusicBrainz is currently used only for non-commercial metadata discovery, requires a descriptive User-Agent, and must be queried at no more than one request per second. Its records are metadata, not streaming/playback links. Re-check MusicBrainz terms before any commercial deployment.
+Spotify listening redirects do not require SONORA account linking: each track action opens a Spotify search URL built from its artist and title. Spotify account linking/importing taste is a separate, currently disabled integration and is subject to Spotify's current developer terms, eligibility rules, scopes and approval requirements. Current Development Mode requires the app owner to have Spotify Premium and limits each app to five authorized users; available endpoints are restricted and can change. A PKCE-based user connection must be explicitly authorized and configured with a real Spotify Client ID. The app must not scrape Spotify or infer access to restricted listening data. Do not enable the connect control until the developer app is eligible, configured, and the required scopes are confirmed. Artist-story claims must include source URLs and evidence snippets before being presented as verified. MusicBrainz is currently used only for non-commercial metadata discovery, requires a descriptive User-Agent, and must be queried at no more than one request per second. Its records are metadata, not streaming/playback links. Re-check MusicBrainz terms before any commercial deployment.
 
 ## Status
-Early development scaffold. Demo tracks and copy are illustrative, not live recommendations.
+Working discovery prototype with live MusicBrainz search/ranking, local taste preferences, saved/liked collections, PWA shell, evidence-gated story API, and Spotify search redirects. Demo tracks and copy are illustrative, not live recommendations. Deployment, production email delivery, verified story population, Spotify account linking, and direct playback are not included.
