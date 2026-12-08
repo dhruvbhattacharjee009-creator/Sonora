@@ -145,7 +145,7 @@ private fun SonoraApp() {
     ) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             Column(Modifier.fillMaxSize()) {
-                TopBar(onAbout = { aboutOpen = true })
+                TopBar(onAbout = { aboutOpen = true }, onEditTaste = { tab = "Discover"; showTaste = true })
                 when {
                     selected != null -> TrackDetail(
                         track = selected!!,
@@ -209,7 +209,7 @@ private fun SonoraApp() {
 }
 
 @Composable
-private fun TopBar(onAbout: () -> Unit) {
+private fun TopBar(onAbout: () -> Unit, onEditTaste: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Ink).statusBarsPadding().padding(horizontal = 22.dp, vertical = 17.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -222,6 +222,7 @@ private fun TopBar(onAbout: () -> Unit) {
             Text("SONORA", color = Paper, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
             Text("DISCOVER DEEPER. LISTEN CLOSER.", color = Muted, fontSize = 8.sp, letterSpacing = 1.2.sp)
         }
+        IconButton(onClick = onEditTaste) { Icon(Icons.Default.Tune, "Edit taste profile", tint = Gold) }
         IconButton(onClick = onAbout) { Icon(Icons.Default.Info, "About SONORA", tint = Gold) }
     }
 }
