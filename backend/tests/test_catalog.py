@@ -41,3 +41,24 @@ def test_catalog_search_endpoint_uses_provider_without_network(monkeypatch):
     assert body["provider"] == "MusicBrainz"
     assert body["tracks"][0]["title"] == "Track"
     assert body["tracks"][0]["playable"] is False
+
+
+def test_discover_search_ranks_catalogue_results_using_supplied_taste(monkeypatch):
+    async def fake_search(query, limit):
+        assert query == "dream pop"
+        return [
+            {"id": "musicbrainz:1", "title": "Dream Track", "artist": "New Artist", "genres": ["dream pop"], "playable": False},
+            {"id": "musicbrainz:2", "title": "Heavy Track", "artist": "Other Artist", "genres": ["metal"], "playable": False},
+        ]
+
+    monkeypatch.setattr(musicbrainz_catalog, "search_recordings", fake_search)
+    response = TestClient(app).post("/v1/discover/search", json={
+        "query": "dream pop",
+        "profile": {"genres": ["dream pop"], "moods": [], "descriptors": [], "known_artists": []},
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 2
+    assert body["recommendations"][0]["title"] == "Dream Track"
+    assert body["recommendations"][0]["signals"]["genre"] > body["recommendations"][1]["signals"]["genre"]
+    assert "supplied in this request" in body["personalization_note"]
