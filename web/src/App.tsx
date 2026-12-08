@@ -146,7 +146,7 @@ function App() {
           <label>Moods <input value={tasteMoods} onChange={e=>setTasteMoods(e.target.value)} placeholder="dreamy, reflective"/></label>
           <label>Sounds <input value={tasteSounds} onChange={e=>setTasteSounds(e.target.value)} placeholder="layered guitars, soft vocals"/></label>
           <small>Separate preferences with commas. Stored only in this browser.</small>
-        </div>
+        </div>}
         <div className="side-spacer"/>
         <div className="newsletter-mini">
           <div className="newsletter-icon"><Mail size={17}/></div>
