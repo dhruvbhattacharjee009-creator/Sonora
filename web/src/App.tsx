@@ -47,8 +47,8 @@ const tracks: Track[] = [
 function App() {
   const [active, setActive] = useState('Discover');
   const [selected, setSelected] = useState<Track>(tracks[0]);
-  const [saved, setSaved] = useState<string[]>([]);
-  const [liked, setLiked] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string[]>(() => JSON.parse(localStorage.getItem('sonora:saved') || '[]'));
+  const [liked, setLiked] = useState<string[]>(() => JSON.parse(localStorage.getItem('sonora:liked') || '[]'));
   const [query, setQuery] = useState('');
   const [storyOpen, setStoryOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
@@ -62,6 +62,8 @@ function App() {
   const [tasteMoods, setTasteMoods] = useState(() => localStorage.getItem('sonora:taste:moods') || '');
   const [tasteSounds, setTasteSounds] = useState(() => localStorage.getItem('sonora:taste:sounds') || '');
 
+  useEffect(() => { localStorage.setItem('sonora:saved', JSON.stringify(saved)); }, [saved]);
+  useEffect(() => { localStorage.setItem('sonora:liked', JSON.stringify(liked)); }, [liked]);
   useEffect(() => { localStorage.setItem('sonora:taste:genres', tasteGenres); }, [tasteGenres]);
   useEffect(() => { localStorage.setItem('sonora:taste:moods', tasteMoods); }, [tasteMoods]);
   useEffect(() => { localStorage.setItem('sonora:taste:sounds', tasteSounds); }, [tasteSounds]);
@@ -211,7 +213,7 @@ function App() {
           )}
 
           {(active === 'Your vault' || active === 'Liked songs') && (
-            <section className="discovery-section library-section"><div className="section-heading compact"><div><span className="section-kicker">YOUR COLLECTION</span><h2>{active}</h2></div><span className="issue-number">{visibleTracks.length} SAVED</span></div><div className="track-grid">{(active==='Liked songs'?tracks.filter(t=>liked.includes(t.id)):visibleTracks).map((track,i)=><article className="track-card" key={track.id}><button className="cover-button" onClick={()=>setSelected(track)}><img src={track.cover} alt="Illustrative album artwork"/><span className="cover-play"><Play size={17} fill="currentColor"/></span></button><div className="track-card-info"><span className="track-card-genre">{track.genre}</span><h3 onClick={()=>setSelected(track)}>{track.title}</h3><p>{track.artist}</p><div className="card-bottom"><span>{track.mood[0]}</span><button className="tiny-save saved" onClick={()=>toggle(track.id,active==='Liked songs'?liked:saved,active==='Liked songs'?setLiked:setSaved)}><X size={14}/></button></div></div></article>)}</div>{(active==='Liked songs'?liked.length:saved.length)===0&&<div className="empty-state">Your collection is waiting. Save a song that speaks to you.</div>}</section>
+            <section className="discovery-section library-section"><div className="section-heading compact"><div><span className="section-kicker">YOUR COLLECTION</span><h2>{active}</h2></div><span className="issue-number">{visibleTracks.length} SAVED</span></div><div className="track-grid">{visibleTracks.map((track,i)=><article className="track-card" key={track.id}><button className="cover-button" onClick={()=>setSelected(track)}><img src={track.cover} alt="Illustrative album artwork"/><span className="cover-play"><Play size={17} fill="currentColor"/></span></button><div className="track-card-info"><span className="track-card-genre">{track.genre}</span><h3 onClick={()=>setSelected(track)}>{track.title}</h3><p>{track.artist}</p><div className="card-bottom"><span>{track.mood[0]}</span><button className="tiny-save saved" onClick={()=>toggle(track.id,active==='Liked songs'?liked:saved,active==='Liked songs'?setLiked:setSaved)}><X size={14}/></button></div></div></article>)}</div>{(active==='Liked songs'?liked.length:saved.length)===0&&<div className="empty-state">Your collection is waiting. Save a song that speaks to you.</div>}</section>
           )}
 
           <section className="newsletter-section" id="newsletter"><div className="newsletter-mark"><Mail size={21}/></div><div className="newsletter-copy"><span className="section-kicker">THE DAILY FIVE</span><h2>Good music finds its way.</h2><p>Five considered discoveries, delivered when you want them. Always personal. Never noisy.</p></div><form className="newsletter-form" onSubmit={e=>{e.preventDefault();if(email.includes('@'))setSubscribed(true)}}><div className="email-input"><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Your email address"/><button aria-label="Subscribe"><Send size={16}/></button></div><small>{subscribed?<><Check size={12}/> You're on the list (demo state).</>:'A quiet little email. Unsubscribe whenever.'}</small></form></section>
