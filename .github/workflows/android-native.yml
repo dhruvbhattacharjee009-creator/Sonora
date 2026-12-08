@@ -40,8 +40,13 @@ jobs:
       - name: Build native Android APK
         run: gradle assembleDebug --no-daemon
 
-      - name: Run Android unit tests
-        run: gradle testDebugUnitTest --no-daemon
+      - name: Run Android unit tests with dependency retry
+        run: |
+          for attempt in 1 2 3; do
+            gradle testDebugUnitTest --no-daemon && exit 0
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          exit 1
 
       - name: Upload native APK
         uses: actions/upload-artifact@v4
