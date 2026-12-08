@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Sonora" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#111310</item>
+        <item name="android:navigationBarColor">#111310</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">#C6A879</item>
+    </style>
+</resources>
