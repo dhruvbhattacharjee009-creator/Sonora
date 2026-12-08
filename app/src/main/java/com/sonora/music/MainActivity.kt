@@ -391,6 +391,7 @@ private fun TrackDetail(
     onBack: () -> Unit, onReport: () -> Unit, onStory: () -> Unit, onSave: () -> Unit,
     onLike: () -> Unit, onSpotify: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         item {
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
@@ -432,7 +433,7 @@ private fun TrackDetail(
             Text("This is catalogue metadata, not audio. SONORA does not host or stream recordings. Open Spotify to find the recording.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             if (!track.providerUrl.isNullOrBlank()) {
                 TextButton(onClick = {
-                    val context = androidx.compose.ui.platform.LocalContext.current
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(track.providerUrl)))
                 }) { Text("CATALOGUE SOURCE", color = Gold, fontSize = 10.sp, letterSpacing = 1.sp) }
             }
         }
