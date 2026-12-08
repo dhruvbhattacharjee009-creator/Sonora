@@ -196,7 +196,7 @@ function App() {
         <div className="rail-art"><img src={selected.cover} alt="Selected discovery artwork"/><div className="rail-art-overlay"><span>NOW EXPLORING</span><AudioLines size={19}/></div></div>
         <div className="rail-track"><span className="section-kicker">ON YOUR RADAR</span><h3>{selected.title}</h3><p>{selected.artist}</p><div className="rail-moods">{selected.mood.map(m=><span key={m}>{m}</span>)}</div></div>
         <div className="rail-divider"/>
-        <div className="rail-insight"><div className="rail-insight-head"><Sparkles size={15}/><span>THE SONORA NOTE</span></div><p>{selected.sound}</p><div className="sound-bars">{Array.from({length:26},(_,i)=><i key={i} style={{height:`${12+((i*17+selected.id*11)%31)}px`}}/>)}</div><span className="rail-caption">A LITTLE CONTEXT FOR YOUR NEXT LISTEN</span></div>
+        <div className="rail-insight"><div className="rail-insight-head"><Sparkles size={15}/><span>THE SONORA NOTE</span></div><p>{selected.sound}</p><div className="sound-bars">{Array.from({length:26},(_,i)=><i key={i} style={{height:`${12+((i*17+selected.id.length*11)%31)}px`}}/>)}</div><span className="rail-caption">A LITTLE CONTEXT FOR YOUR NEXT LISTEN</span></div>
         <div className="rail-bottom"><div className="mini-stat"><span>DISCOVERED</span><b>01 <small>/ 05</small></b></div><div className="mini-stat"><span>YOUR MATCH</span><b>{selected.match}<small>%</small></b></div></div>
         <div className="rail-footnote"><Headphones size={14}/> Good things take a little listening.</div>
       </aside>
