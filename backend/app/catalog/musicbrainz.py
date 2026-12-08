@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import time
 from typing import Any
-from urllib.parse import quote_plus
 
 import httpx
 
@@ -69,6 +68,8 @@ class MusicBrainzCatalog:
             wait_for = MIN_REQUEST_INTERVAL - (time.monotonic() - self._last_request_at)
             if wait_for > 0:
                 await asyncio.sleep(wait_for)
+            # Record the attempt before I/O so even failed requests remain throttled.
+            self._last_request_at = time.monotonic()
             async with httpx.AsyncClient(timeout=12.0, headers={
                 "User-Agent": USER_AGENT,
                 "Accept": "application/json",
@@ -78,7 +79,6 @@ class MusicBrainzCatalog:
                     "fmt": "json",
                     "limit": limit,
                 })
-                self._last_request_at = time.monotonic()
                 response.raise_for_status()
                 return response.json()
 
