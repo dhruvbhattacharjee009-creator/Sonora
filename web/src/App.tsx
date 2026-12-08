@@ -156,9 +156,7 @@ function App() {
         <div className="side-spacer"/>
         <div className="newsletter-mini">
           <div className="newsletter-icon"><Mail size={17}/></div>
-          <strong>A little music in your inbox.</strong>
-          <p>Five discoveries, thoughtfully picked. No noise.</p>
-          <button onClick={() => document.getElementById('newsletter')?.scrollIntoView({behavior:'smooth'})}>Set up your digest <ChevronRight size={14}/></button>
+          <strong>Your Daily Five.</strong><p>A personal briefing, right here in SONORA.</p><button onClick={() => {setActive('Discover');setTasteSetupComplete(false)}}>Refine your taste <ChevronRight size={14}/></button>
         </div>
         <div className="profile-row">
           <div className="avatar">S</div><div><strong>Listener</strong><span>Free account</span></div><ChevronDown size={15}/>
