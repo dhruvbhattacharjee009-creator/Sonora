@@ -24,6 +24,7 @@ export default function TasteQuestionnaire({ onComplete }: Props) {
     localStorage.setItem('sonora:taste:novelty', novelty);
     localStorage.setItem('sonora:taste:complete', 'true');
     onComplete();
+    window.location.reload();
   };
   return <section className="taste-onboarding" aria-labelledby="taste-title">
     <div className="taste-onboarding-head"><span className="section-kicker"><Sparkles size={13}/> FIRST, LET'S FIND YOUR SOUND</span><span className="taste-step">YOUR TASTE PROFILE</span></div>
