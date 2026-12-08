@@ -197,7 +197,7 @@ function App() {
                 </article>
               </section>
 
-              {query.trim().length >= 2 && <div className="catalogue-status" role="status">{catalogueStatus === 'loading' ? 'Searching the music catalogue…' : catalogueMessage}</div>}
+              {(query.trim().length >= 2 || catalogueMessage) && <div className="catalogue-status" role="status">{catalogueStatus === 'loading' ? 'Searching the music catalogue…' : catalogueMessage}</div>}
 
               <section className="discovery-section">
                 <div className="section-heading compact"><div><span className="section-kicker">FOLLOW THE FEELING</span><h2>More worth discovering</h2></div><button className="text-link" onClick={()=>setQuery('')}>Explore all <ChevronRight size={15}/></button></div>
