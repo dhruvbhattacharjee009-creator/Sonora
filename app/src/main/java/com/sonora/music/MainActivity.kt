@@ -71,11 +71,7 @@ data class Track(
     val demo: Boolean = false
 )
 
-private val sampleTracks = listOf(
-    Track("sample-1", "A World in Slow Motion", "SONORA listening sample", "Dream pop · ambient", "SAMPLE", 0, "Illustrative sample card. This is not a real recording or a verified artist.", demo = true),
-    Track("sample-2", "After the Blue Hour", "SONORA listening sample", "Indie alternative", "SAMPLE", 0, "Illustrative sample card. Search the catalogue for real recording metadata.", demo = true),
-    Track("sample-3", "Quiet Satellites", "SONORA listening sample", "Alternative R&B", "SAMPLE", 0, "Illustrative sample card. SONORA does not stream or host music.", demo = true)
-)
+private val sampleTracks = emptyList<Track>()
 
 class TasteStore(private val activity: ComponentActivity) {
     private val prefs get() = activity.getSharedPreferences("sonora_native", 0)
@@ -320,7 +316,7 @@ private fun DiscoverScreen(
                 Text(if (query.isBlank()) "SAMPLE" else "MUSICBRAINZ", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
             }
         }
-        if (list.isEmpty() && !loading) item { Text("No results yet. Search again or check the API connection.", color = Muted, fontSize = 13.sp) }
+        if (list.isEmpty() && !loading) item { Text(if (query.isBlank()) "Search for an artist or recording to begin discovering music. Your saved tracks will stay in your library." else "No catalogue matches. Try another spelling or a different artist.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp) }
         items(list, key = { it.id }) { track -> TrackCard(track, onClick = { onOpen(track) }) }
         item {
             Surface(color = Panel, shape = RoundedCornerShape(17.dp)) {
@@ -498,52 +494,110 @@ private fun openSpotify(activity: ComponentActivity, track: Track) {
 
 private suspend fun searchSonora(query: String, genres: String, moods: String, sounds: String): Pair<List<Track>, String> {
     val base = BuildConfig.SONORA_API_BASE_URL.trim().trimEnd('/')
-    if (base.isBlank()) return emptyList<Track>() to "Catalogue search needs the SONORA API URL. Configure SONORA_API_BASE_URL in Gradle before release."
     return try {
         withContext(Dispatchers.IO) {
-            val connection = (URL("$base/v1/discover/search").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 9000
-                readTimeout = 12000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json")
+            if (base.isNotBlank()) {
+                val connection = (URL("$base/v1/discover/search").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 9000
+                    readTimeout = 12000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                val payload = JSONObject().apply {
+                    put("query", query)
+                    put("profile", JSONObject().apply {
+                        put("genres", genres.split(",").map { it.trim() }.filter { it.isNotBlank() })
+                        put("moods", moods.split(",").map { it.trim() }.filter { it.isNotBlank() })
+                        put("descriptors", sounds.split(",").map { it.trim() }.filter { it.isNotBlank() })
+                        put("known_artists", org.json.JSONArray())
+                    })
+                }
+                connection.outputStream.use { it.write(payload.toString().toByteArray()) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                if (code !in 200..299) throw IllegalStateException("SONORA service returned HTTP $code")
+                val root = JSONObject(response)
+                val array = root.optJSONArray("recommendations") ?: org.json.JSONArray()
+                val mapped = buildList {
+                    for (i in 0 until array.length()) {
+                        val item = array.optJSONObject(i) ?: continue
+                        val meta = item.optJSONObject("catalogue") ?: JSONObject()
+                        add(Track(
+                            id = meta.optString("id", "record-$i"),
+                            title = meta.optString("title", "Untitled recording"),
+                            artist = meta.optString("artist", "Unknown artist"),
+                            genre = meta.optJSONArray("genres")?.let { a -> (0 until a.length()).joinToString(" · ") { a.optString(it) } }?.ifBlank { "Genre not tagged" } ?: "Genre not tagged",
+                            year = meta.optString("release_date", "—").take(4),
+                            score = item.optInt("match_score", 0),
+                            reason = item.optString("why_recommended", "Exploratory catalogue match."),
+                            providerUrl = meta.optString("provider_url").takeIf { it.isNotBlank() }
+                        ))
+                    }
+                }
+                return@withContext mapped to if (mapped.isEmpty()) "No catalogue matches. Try a different search." else "SONORA taste ranking · MusicBrainz metadata · ${mapped.size} results."
             }
-            val payload = JSONObject().apply {
-                put("query", query)
-                put("profile", JSONObject().apply {
-                    put("genres", genres.split(",").map { it.trim() }.filter { it.isNotBlank() })
-                    put("moods", moods.split(",").map { it.trim() }.filter { it.isNotBlank() })
-                    put("descriptors", sounds.split(",").map { it.trim() }.filter { it.isNotBlank() })
-                    put("known_artists", org.json.JSONArray())
-                })
+
+            // Native fallback: MusicBrainz metadata search works without a separately hosted SONORA server.
+            val url = URL("https://musicbrainz.org/ws/2/recording/?query=${Uri.encode(query)}&fmt=json&limit=20")
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10000
+                readTimeout = 15000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "SONORA/1.0 (https://github.com/dhruvbhattacharjee009-creator/Sonora)")
             }
-            connection.outputStream.use { it.write(payload.toString().toByteArray()) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val response = stream.bufferedReader().use { it.readText() }
+            val body = stream.bufferedReader().use { it.readText() }
             connection.disconnect()
-            if (code !in 200..299) return@withContext emptyList<Track>() to "Catalogue service returned an error ($code)."
-            val root = JSONObject(response)
-            val array = root.optJSONArray("recommendations") ?: org.json.JSONArray()
+            if (code !in 200..299) throw IllegalStateException("MusicBrainz returned HTTP $code")
+            val root = JSONObject(body)
+            val recordings = root.optJSONArray("recordings") ?: org.json.JSONArray()
+            val preferredGenres = genres.split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
             val mapped = buildList {
-                for (i in 0 until array.length()) {
-                    val item = array.getJSONObject(i)
-                    val meta = item.optJSONObject("catalogue") ?: JSONObject()
+                for (i in 0 until recordings.length()) {
+                    val item = recordings.optJSONObject(i) ?: continue
+                    val id = item.optString("id")
+                    val title = item.optString("title")
+                    val credits = item.optJSONArray("artist-credit") ?: org.json.JSONArray()
+                    val artist = (0 until credits.length()).mapNotNull { index ->
+                        val credit = credits.optJSONObject(index)
+                        credit?.optString("name")?.takeIf { it.isNotBlank() }
+                            ?: credit?.optJSONObject("artist")?.optString("name")?.takeIf { it.isNotBlank() }
+                    }.joinToString(" ")
+                    if (id.isBlank() || title.isBlank() || artist.isBlank()) continue
+                    val tags = item.optJSONArray("tags") ?: org.json.JSONArray()
+                    val tagList = (0 until tags.length()).mapNotNull { index ->
+                        tags.optJSONObject(index)?.optString("name")?.trim()?.takeIf { it.isNotBlank() }
+                    }.distinct()
+                    val overlap = if (preferredGenres.isEmpty() || tagList.isEmpty()) 0.0 else
+                        tagList.count { it.lowercase() in preferredGenres }.toDouble() / preferredGenres.size
+                    val score = (overlap.coerceIn(0.0, 1.0) * 100).toInt()
+                    val reason = when {
+                        preferredGenres.isEmpty() -> "An exploratory catalogue result. Add genre preferences to make the match explanation more personal."
+                        tagList.isEmpty() -> "MusicBrainz has no genre tags for this recording, so SONORA cannot claim a genre match."
+                        score > 0 -> "Its MusicBrainz genre tags overlap with your stated preferences."
+                        else -> "This result broadens your search; its available genre tags do not match your stated preferences."
+                    }
                     add(Track(
-                        id = meta.optString("id", "record-$i"),
-                        title = meta.optString("title", "Untitled recording"),
-                        artist = meta.optString("artist", "Unknown artist"),
-                        genre = meta.optJSONArray("genres")?.let { a -> (0 until a.length()).joinToString(" · ") { a.optString(it) } }?.ifBlank { "Genre not tagged" } ?: "Genre not tagged",
-                        year = meta.optString("release_date", "—").take(4),
-                        score = item.optInt("match_score", 0),
-                        reason = item.optString("why_recommended", "Exploratory catalogue match."),
-                        providerUrl = meta.optString("provider_url", null)
+                        id = "musicbrainz:$id",
+                        title = title,
+                        artist = artist,
+                        genre = tagList.take(3).joinToString(" · ").ifBlank { "Genre not tagged" },
+                        year = item.optString("first-release-date", "—").take(4),
+                        score = score,
+                        reason = reason,
+                        providerUrl = "https://musicbrainz.org/recording/$id"
                     ))
                 }
-            }
-            mapped to if (mapped.isEmpty()) "No catalogue matches. Try a different search." else "Metadata from MusicBrainz · ${mapped.size} results. No audio is hosted here."
+            }.sortedByDescending { it.score }
+            mapped to if (mapped.isEmpty()) "No MusicBrainz matches. Try a different search." else
+                "MusicBrainz catalogue · ${mapped.size} recordings · Genre overlap only; no audio analysis or streaming."
         }
     } catch (error: Exception) {
-        emptyList<Track>() to "Could not reach the SONORA API. Check your connection and API URL."
+        emptyList<Track>() to "Could not reach the music catalogue. Check your connection and try again."
     }
 }
