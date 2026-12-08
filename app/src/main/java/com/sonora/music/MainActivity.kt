@@ -548,6 +548,7 @@ private suspend fun searchSonora(query: String, genres: String, moods: String, s
             }
 
             // Native fallback: MusicBrainz metadata search works without a separately hosted SONORA server.
+            MusicBrainzThrottle.acquire()
             val url = URL("https://musicbrainz.org/ws/2/recording/?query=${Uri.encode(query)}&fmt=json&limit=20")
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -563,7 +564,6 @@ private suspend fun searchSonora(query: String, genres: String, moods: String, s
             if (code !in 200..299) throw IllegalStateException("MusicBrainz returned HTTP $code")
             val root = JSONObject(body)
             val recordings = root.optJSONArray("recordings") ?: org.json.JSONArray()
-            val preferredGenres = genres.split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
             val mapped = buildList {
                 for (i in 0 until recordings.length()) {
                     val item = recordings.optJSONObject(i) ?: continue
@@ -580,23 +580,15 @@ private suspend fun searchSonora(query: String, genres: String, moods: String, s
                     val tagList = (0 until tags.length()).mapNotNull { index ->
                         tags.optJSONObject(index)?.optString("name")?.trim()?.takeIf { it.isNotBlank() }
                     }.distinct()
-                    val overlap = if (preferredGenres.isEmpty() || tagList.isEmpty()) 0.0 else
-                        tagList.count { it.lowercase() in preferredGenres }.toDouble() / preferredGenres.size
-                    val score = (overlap.coerceIn(0.0, 1.0) * 100).toInt()
-                    val reason = when {
-                        preferredGenres.isEmpty() -> "An exploratory catalogue result. Add genre preferences to make the match explanation more personal."
-                        tagList.isEmpty() -> "MusicBrainz has no genre tags for this recording, so SONORA cannot claim a genre match."
-                        score > 0 -> "Its MusicBrainz genre tags overlap with your stated preferences."
-                        else -> "This result broadens your search; its available genre tags do not match your stated preferences."
-                    }
+                    val match = matchMusicBrainzTags(tagList, genres, moods, sounds)
                     add(Track(
                         id = "musicbrainz:$id",
                         title = title,
                         artist = artist,
-                        genre = tagList.take(3).joinToString(" · ").ifBlank { "Genre not tagged" },
+                        genre = tagList.take(4).joinToString(" · ").ifBlank { "Genre not tagged" },
                         year = item.optString("first-release-date", "—").take(4),
-                        score = score,
-                        reason = reason,
+                        score = match.score,
+                        reason = match.explanation,
                         providerUrl = "https://musicbrainz.org/recording/$id"
                     ))
                 }
@@ -606,5 +598,18 @@ private suspend fun searchSonora(query: String, genres: String, moods: String, s
         }
     } catch (error: Exception) {
         emptyList<Track>() to "Could not reach the music catalogue. Check your connection and try again."
+    }
+}
+
+
+private object MusicBrainzThrottle {
+    @Volatile private var nextAllowedAt = 0L
+
+    @Synchronized
+    fun acquire() {
+        val now = System.currentTimeMillis()
+        val waitMillis = (nextAllowedAt - now).coerceAtLeast(0L)
+        nextAllowedAt = maxOf(now, nextAllowedAt) + 1050L
+        if (waitMillis > 0L) Thread.sleep(waitMillis)
     }
 }
