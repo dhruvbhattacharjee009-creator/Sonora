@@ -92,7 +92,7 @@ class TasteStore(private val activity: ComponentActivity) {
                     id = item.optString("id"), title = item.optString("title"),
                     artist = item.optString("artist"), genre = item.optString("genre"),
                     year = item.optString("year"), score = item.optInt("score"),
-                    reason = item.optString("reason"), providerUrl = item.optString("providerUrl").ifBlank { null },
+                    reason = item.optString("reason"), providerUrl = item.optString("providerUrl").takeIf { it.isNotBlank() },
                     demo = item.optBoolean("demo")
                 ))
             }
