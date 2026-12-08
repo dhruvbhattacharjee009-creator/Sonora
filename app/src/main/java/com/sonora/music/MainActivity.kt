@@ -152,13 +152,16 @@ private fun SonoraApp() {
                                     store.setCompleted(true); tasteDone = true; showTaste = false
                                 },
                                 onSearch = {
-                                    if (query.trim().length < 2) { message = "Enter at least two characters to search."; return@DiscoverScreen }
-                                    scope.launch {
-                                        loading = true; message = ""
-                                        val response = withContext(Dispatchers.IO) { searchSonora(query.trim(), genres, moods, sounds) }
-                                        results = response.first
-                                        message = response.second
-                                        loading = false
+                                    if (query.trim().length < 2) {
+                                        message = "Enter at least two characters to search."
+                                    } else {
+                                        scope.launch {
+                                            loading = true; message = ""
+                                            val response = withContext(Dispatchers.IO) { searchSonora(query.trim(), genres, moods, sounds) }
+                                            results = response.first
+                                            message = response.second
+                                            loading = false
+                                        }
                                     }
                                 },
                                 onOpen = { selected = it }
