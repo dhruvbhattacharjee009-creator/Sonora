@@ -83,6 +83,32 @@ class TasteStore(private val activity: ComponentActivity) {
     fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }
     fun getList(key: String) = prefs.getStringSet(key, emptySet())?.toSet() ?: emptySet()
     fun putList(key: String, value: Set<String>) { prefs.edit().putStringSet(key, value.toSet()).apply() }
+    fun getTracks(key: String): List<Track> {
+        val array = org.json.JSONArray(prefs.getString(key, "[]"))
+        return buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(Track(
+                    id = item.optString("id"), title = item.optString("title"),
+                    artist = item.optString("artist"), genre = item.optString("genre"),
+                    year = item.optString("year"), score = item.optInt("score"),
+                    reason = item.optString("reason"), providerUrl = item.optString("providerUrl").ifBlank { null },
+                    demo = item.optBoolean("demo")
+                ))
+            }
+        }
+    }
+    fun putTracks(key: String, tracks: List<Track>) {
+        val array = org.json.JSONArray()
+        tracks.forEach { track ->
+            array.put(JSONObject().apply {
+                put("id", track.id); put("title", track.title); put("artist", track.artist)
+                put("genre", track.genre); put("year", track.year); put("score", track.score)
+                put("reason", track.reason); put("providerUrl", track.providerUrl); put("demo", track.demo)
+            })
+        }
+        prefs.edit().putString(key, array.toString()).apply()
+    }
     fun completed() = prefs.getBoolean("taste_done", false)
     fun setCompleted(value: Boolean) { prefs.edit().putBoolean("taste_done", value).apply() }
 }
@@ -108,6 +134,8 @@ private fun SonoraApp() {
     var aboutOpen by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(store.getList("saved")) }
     var liked by remember { mutableStateOf(store.getList("liked")) }
+    var savedLibrary by remember { mutableStateOf(store.getTracks("saved_tracks")) }
+    var likedLibrary by remember { mutableStateOf(store.getTracks("liked_tracks")) }
     val scope = rememberCoroutineScope()
     val alpha by animateFloatAsState(if (intro) 1f else 0f, tween(650, easing = FastOutSlowInEasing), label = "introFade")
 
@@ -135,10 +163,14 @@ private fun SonoraApp() {
                         onSave = {
                             saved = if (saved.contains(selected!!.id)) saved - selected!!.id else saved + selected!!.id
                             store.putList("saved", saved)
+                            savedLibrary = if (saved.contains(selected!!.id)) savedLibrary.filterNot { it.id == selected!!.id } else savedLibrary.filterNot { it.id == selected!!.id } + selected!!
+                            store.putTracks("saved_tracks", savedLibrary)
                         },
                         onLike = {
                             liked = if (liked.contains(selected!!.id)) liked - selected!!.id else liked + selected!!.id
                             store.putList("liked", liked)
+                            likedLibrary = if (liked.contains(selected!!.id)) likedLibrary.filterNot { it.id == selected!!.id } else likedLibrary.filterNot { it.id == selected!!.id } + selected!!
+                            store.putTracks("liked_tracks", likedLibrary)
                         },
                         onSpotify = { openSpotify(activity, selected!!) }
                     )
@@ -166,8 +198,8 @@ private fun SonoraApp() {
                                 },
                                 onOpen = { selected = it }
                             )
-                            "Your vault" -> CollectionScreen("Your vault", sampleTracks.filter { saved.contains(it.id) }, onOpen = { selected = it })
-                            "Liked songs" -> CollectionScreen("Liked songs", sampleTracks.filter { liked.contains(it.id) }, onOpen = { selected = it })
+                            "Your vault" -> CollectionScreen("Your vault", savedLibrary, onOpen = { selected = it })
+                            "Liked songs" -> CollectionScreen("Liked songs", likedLibrary, onOpen = { selected = it })
                         }
                         Spacer(Modifier.weight(1f))
                         BottomNavigation(tab) { tab = it }
