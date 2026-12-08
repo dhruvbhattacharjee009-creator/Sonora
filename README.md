@@ -1,76 +1,69 @@
 # SONORA
 
-**Find the songs you didn't know you needed.**
+**Discover deeper. Listen closer.**
 
-SONORA is an independent music-discovery product for web and Android (PWA-first). It combines transparent recommendation scoring, music-catalogue discovery, researched artist stories and a premium editorial listening experience.
+SONORA is being rebuilt as a native Android music-discovery app using **Kotlin and Jetpack Compose**. The React/Vite and Capacitor versions are retired as product targets; the new native app is the only Android direction.
 
-## Product principles
-- Discover emerging and under-the-radar English-language music.
-- Explain every recommendation with traceable signals.
-- Separate deterministic ranking from generated natural-language copy.
-- Never invent artist biographies, song origins, credits or listening statistics.
-- Treat Spotify as a listening destination unless the app has the required approved API access and user consent.
-- No MIRROR X dependency. SONORA's intelligence patch is an independent, lightweight service.
+## Native Android foundation
 
-## Current MVP
-- Responsive React/Vite web app with installable PWA shell.
-- FastAPI intelligence service: taste profile, candidate scoring and evidence-grounded explanation payloads.
-- First live metadata adapter: MusicBrainz recording search and recommendation ranking at `POST /v1/discover/search`.
-- Browser search now uses the live catalogue API; listener-entered genre, mood and sound preferences are stored locally and passed to the independent ranking service.
-- Saved and liked catalogue IDs persist in the browser's local storage.
-- Track-level **Listen on Spotify** actions open Spotify search results for the selected artist and title; the user can choose the exact recording in Spotify. SONORA does not stream or host audio.
-- Newsletter signup endpoint with Brevo double-opt-in confirmation (requires provider setup).
-- Unit tests and CI workflow.
-- Clearly labelled illustrative demo catalogue; live catalogue integrations are intentionally not fabricated.
+- Kotlin + Jetpack Compose UI, with native Android navigation and system integration.
+- Dark editorial visual system with bronze and muted-green accents.
+- Animated native opening screen and SONORA developer/about section.
+- Taste-profile setup for genres, moods and sound descriptors, stored locally on-device.
+- Native catalogue search client for the existing FastAPI recommendation endpoint.
+- Transparent recommendation explanations and an expandable report/story-status view.
+- Saved and liked collections, with local persistence.
+- Spotify search hand-off for real catalogue results; SONORA does not host or stream copyrighted audio.
+- Clear separation between illustrative sample cards and real MusicBrainz catalogue metadata.
 
-## Android APK
+## Build the Android app
 
-SONORA is packaged for Android with Capacitor. The GitHub Actions workflow `.github/workflows/android-apk.yml` builds an installable debug APK whenever web source changes are pushed to `main`, or when manually started. Open the workflow run and download the `SONORA-Android-debug-APK` artifact. This is a debug build for testing, not a Play Store-signed release. The Android shell bundles the web app; live catalogue search also needs a publicly deployed backend configured as `VITE_API_BASE_URL` at build time (the current default is local development).
+The native project lives at the repository root:
 
-## Run locally
-### Web
+- `app/`: Android application module.
+- `app/src/main/java/com/sonora/music/MainActivity.kt`: Compose application entry point and screens.
+- `settings.gradle.kts`, `build.gradle.kts`: Kotlin/Android Gradle configuration.
+- `.github/workflows/android-native.yml`: builds a debug APK and runs Android unit-test tasks.
+
+Open the repository in Android Studio, or use the **SONORA Native Android** GitHub Actions workflow and download the `SONORA-Native-Android-APK` artifact after a successful run.
+
+For a connected catalogue search, deploy the existing FastAPI service and provide its HTTPS base URL at build time:
+
 ```bash
-cd web
-npm install
-npm run dev
+gradle assembleDebug -PSONORA_API_BASE_URL=https://YOUR-API-HOST
 ```
 
-### API
+The API base URL is compiled into the app. Do not put private API keys in the Android client. An empty API URL leaves catalogue search safely unavailable rather than silently using localhost.
+
+## Intelligence backend
+
+The FastAPI backend remains the metadata and recommendation service:
+
+- `backend/app/catalog/`: MusicBrainz metadata adapter.
+- `backend/app/intelligence/`: deterministic taste matching and explanations.
+- `backend/app/editorial/`: evidence-gated artist story models.
+- `backend/tests/`: backend tests.
+
+Run it locally:
+
 ```bash
 cd backend
-python -m venv .venv
-# activate the environment
 pip install -r requirements.txt
+pytest
 uvicorn app.main:app --reload
 ```
 
-For the web app, copy `web/.env.example` to `web/.env.local` and set `VITE_API_BASE_URL` to the API origin. For a deployed API, set `SONORA_WEB_ORIGINS` to the comma-separated web origins allowed by CORS. `backend/Dockerfile` provides a container build for the API.
+MusicBrainz records are metadata, not audio. The app must not imply that a metadata result is playable. Spotify actions open a search page so the listener can select the exact recording.
 
-### Enable real newsletter signup
-1. Create a Brevo account, verify your sender/domain, and create a marketing contact list.
-2. Create a **double opt-in** email template in Brevo and note its template ID.
-3. Set `BREVO_API_KEY`, `BREVO_LIST_ID`, `BREVO_DOI_TEMPLATE_ID`, and `SONORA_PUBLIC_URL` as environment variables on the **backend host only**. Never put the API key in the React app or GitHub source.
-4. Set `SONORA_PUBLIC_URL` to a real public confirmation page on your deployed site, and configure the DOI template's confirmation link.
-5. Redeploy the backend. Test with an email address you control and confirm the email before expecting it in the final list.
+## Trust and product constraints
 
-The signup endpoint uses [Brevo's official double-opt-in API](https://developers.brevo.com/reference/create-doi-contact). Successful submission means Brevo accepted the confirmation request; the reader joins the mailing list only after confirming. Regular Daily Five newsletter campaigns still need to be created and scheduled in Brevo.
+- Do not fabricate artist biographies, song origins, credits, listener counts or audio analysis.
+- Artist stories remain unpublished until every claim has reliable evidence and editorial review.
+- MusicBrainz metadata access must use a descriptive User-Agent and respect its one-request-per-second limit.
+- Spotify is a listening destination; account linking and direct streaming are not included.
+- The sample tracks in the native app are clearly labelled illustrative interface samples, not actual releases.
+- The app currently requires a deployed backend URL for live catalogue search. A release build must be tested with that service configured.
 
-### Tests
-```bash
-cd backend
-pytest
-```
+## Migration status
 
-## Architecture
-- `web/`: responsive editorial discovery interface and PWA.
-- `backend/app/intelligence/`: transparent, lightweight recommendation logic.
-- `backend/app/catalog/`: provider adapters that normalize external catalogue metadata.
-- `backend/Dockerfile`: container image for hosting the API.
-- `backend/tests/`: deterministic unit tests.
-- `.github/workflows/`: build and test automation.
-
-## Important integration notes
-Spotify listening redirects do not require SONORA account linking: each track action opens a Spotify search URL built from its artist and title. Spotify account linking/importing taste is a separate, currently disabled integration and is subject to Spotify's current developer terms, eligibility rules, scopes and approval requirements. Current Development Mode requires the app owner to have Spotify Premium and limits each app to five authorized users; available endpoints are restricted and can change. A PKCE-based user connection must be explicitly authorized and configured with a real Spotify Client ID. The app must not scrape Spotify or infer access to restricted listening data. Do not enable the connect control until the developer app is eligible, configured, and the required scopes are confirmed. Artist-story claims must include source URLs and evidence snippets before being presented as verified. MusicBrainz is currently used only for non-commercial metadata discovery, requires a descriptive User-Agent, and must be queried at no more than one request per second. Its records are metadata, not streaming/playback links. Re-check MusicBrainz terms before any commercial deployment.
-
-## Status
-Working discovery prototype with live MusicBrainz search/ranking, local taste preferences, saved/liked collections, PWA shell, Spotify search redirects, and a Brevo double-opt-in newsletter endpoint. Demo tracks and copy are illustrative, not live recommendations. Production email signup still requires Brevo credentials, a configured DOI template, and deployment. Regular newsletter campaigns need to be scheduled in Brevo. Artist stories are deferred; Spotify account linking and direct playback are not included.
+The native Kotlin app is now the active implementation. The old web source is retained temporarily as migration reference while native feature parity and backend deployment are completed; it is not used by the native Android APK workflow.
