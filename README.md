@@ -15,7 +15,9 @@ SONORA is an independent music-discovery product for web and Android (PWA-first)
 ## Current MVP
 - Responsive React/Vite web app with installable PWA shell.
 - FastAPI intelligence service: taste profile, candidate scoring and evidence-grounded explanation payloads.
-- First live metadata adapter: MusicBrainz recording search at `GET /v1/catalog/search?q=...`.
+- First live metadata adapter: MusicBrainz recording search and recommendation ranking at `POST /v1/discover/search`.
+- Browser search now uses the live catalogue API; listener-entered genre, mood and sound preferences are stored locally and passed to the independent ranking service.
+- Saved and liked catalogue IDs persist in the browser's local storage.
 - Unit tests and CI workflow.
 - Clearly labelled illustrative demo catalogue; live catalogue integrations are intentionally not fabricated.
 
@@ -36,6 +38,8 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
+For the web app, copy `web/.env.example` to `web/.env.local` and set `VITE_API_BASE_URL` to the API origin. For a deployed API, set `SONORA_WEB_ORIGINS` to the comma-separated web origins allowed by CORS. `backend/Dockerfile` provides a container build for the API.
+
 ### Tests
 ```bash
 cd backend
@@ -46,6 +50,7 @@ pytest
 - `web/`: responsive editorial discovery interface and PWA.
 - `backend/app/intelligence/`: transparent, lightweight recommendation logic.
 - `backend/app/catalog/`: provider adapters that normalize external catalogue metadata.
+- `backend/Dockerfile`: container image for hosting the API.
 - `backend/tests/`: deterministic unit tests.
 - `.github/workflows/`: build and test automation.
 
