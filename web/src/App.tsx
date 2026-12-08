@@ -44,6 +44,11 @@ const tracks: Track[] = [
   }
 ];
 
+function spotifySearchUrl(track: Pick<Track, 'title' | 'artist'>) {
+  const search = encodeURIComponent(`${track.artist} ${track.title}`);
+  return `https://open.spotify.com/search/${search}`;
+}
+
 function App() {
   const [active, setActive] = useState('Discover');
   const [selected, setSelected] = useState<Track>(tracks[0]);
@@ -167,7 +172,7 @@ function App() {
           <div className="breadcrumb">YOUR SPACE <span>/</span> <b>{active.toUpperCase()}</b></div>
           <div className="top-actions">
             <div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search real songs & artists..." aria-label="Search songs and artists" /><kbd>⌘ K</kbd></div>
-            <button className="connect-button" onClick={()=>setCatalogueMessage('Spotify is not connected yet. SONORA needs approved Spotify API access and explicit account consent before importing listening taste.')}><Disc3 size={16}/> Connect Spotify</button>
+            <a className="connect-button" href="https://open.spotify.com/" target="_blank" rel="noreferrer"><Disc3 size={16}/> Open Spotify</a>
           </div>
         </header>
 
@@ -190,7 +195,7 @@ function App() {
                     <div className="mood-row">{selected.mood.map(m=><span key={m}>{m}</span>)}</div>
                     <div className="feature-rule"/>
                     <div className="why-block"><div className="why-icon"><Sparkles size={15}/></div><div><h4>Why we think you'll love it</h4><p>{selected.reason}</p></div></div>
-                    <div className="feature-actions">{selected.providerUrl ? <a className="listen-button" href={selected.providerUrl} target="_blank" rel="noreferrer"><Music2 size={15}/> View catalogue record</a> : <button className="listen-button" disabled title="Demo track only"><Play size={15} fill="currentColor"/> Playback unavailable</button>}<button className={saved.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,saved,setSaved)} aria-label="Save track">{saved.includes(selected.id)?<Check size={17}/>:<Bookmark size={17}/>}</button><button className={liked.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,liked,setLiked)} aria-label="Like track"><Heart size={17} fill={liked.includes(selected.id)?'currentColor':'none'}/></button></div>
+                    <div className="feature-actions"><a className="listen-button spotify-listen" href={spotifySearchUrl(selected)} target="_blank" rel="noreferrer"><Disc3 size={15}/> Listen on Spotify</a>{selected.providerUrl && <a className="catalogue-link" href={selected.providerUrl} target="_blank" rel="noreferrer">MusicBrainz record</a>}<button className={saved.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,saved,setSaved)} aria-label="Save track">{saved.includes(selected.id)?<Check size={17}/>:<Bookmark size={17}/>}</button><button className={liked.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,liked,setLiked)} aria-label="Like track">{liked.includes(selected.id)?<Heart size={17} fill="currentColor"/>:<Heart size={17}/>}</button></div>
                     <div className="story-link" onClick={()=>setStoryOpen(!storyOpen)} role="button" tabIndex={0}><span><span className="story-link-icon"><Music2 size={14}/></span> The story behind the sound</span><ChevronRight size={16} className={storyOpen?'rotated':''}/></div>
                     {storyOpen && <div className="story-expanded"><p>{selected.story}</p><small>{selected.sourceNote}</small>{selected.providerUrl && <p><a href={selected.providerUrl} target="_blank" rel="noreferrer">Open source catalogue record ↗</a></p>}</div>}
                   </div>
@@ -204,7 +209,7 @@ function App() {
                 <div className="track-grid">
                   {visibleTracks.filter(t=>t.id!==selected.id).map((track,i)=><article className="track-card" key={track.id}>
                     <button className="cover-button" onClick={()=>setSelected(track)}><img src={track.cover} alt="Illustrative album artwork"/><span className="cover-play"><Play size={17} fill="currentColor"/></span><span className="cover-number">0{i+2}</span></button>
-                    <div className="track-card-info"><div className="track-card-top"><span>{track.genre}</span><button className={saved.includes(track.id)?'tiny-save saved':'tiny-save'} onClick={()=>toggle(track.id,saved,setSaved)} aria-label="Save">{saved.includes(track.id)?<Check size={15}/>:<Bookmark size={15}/>}</button></div><h3 onClick={()=>setSelected(track)}>{track.title}</h3><p>{track.artist}</p><div className="card-bottom"><span>{track.mood[0]} · {track.duration}</span><span className="match-small">{track.match ? `${track.match}% match` : 'Catalogue'}</span></div></div>
+                    <div className="track-card-info"><div className="track-card-top"><span>{track.genre}</span><button className={saved.includes(track.id)?'tiny-save saved':'tiny-save'} onClick={()=>toggle(track.id,saved,setSaved)} aria-label="Save">{saved.includes(track.id)?<Check size={15}/>:<Bookmark size={15}/>}</button></div><h3 onClick={()=>setSelected(track)}>{track.title}</h3><p>{track.artist}</p><div className="card-bottom"><span>{track.mood[0]} · {track.duration}</span><span className="match-small">{track.match ? `${track.match}% match` : 'Catalogue'}</span></div><a className="card-spotify-link" href={spotifySearchUrl(track)} target="_blank" rel="noreferrer"><Disc3 size={13}/> Listen on Spotify</a></div>
                   </article>)}
                   {visibleTracks.length===0 && <div className="empty-state">Nothing in this collection yet. Save a discovery to start your vault.</div>}
                 </div>
@@ -213,7 +218,7 @@ function App() {
           )}
 
           {(active === 'Your vault' || active === 'Liked songs') && (
-            <section className="discovery-section library-section"><div className="section-heading compact"><div><span className="section-kicker">YOUR COLLECTION</span><h2>{active}</h2></div><span className="issue-number">{visibleTracks.length} SAVED</span></div><div className="track-grid">{visibleTracks.map((track,i)=><article className="track-card" key={track.id}><button className="cover-button" onClick={()=>setSelected(track)}><img src={track.cover} alt="Illustrative album artwork"/><span className="cover-play"><Play size={17} fill="currentColor"/></span></button><div className="track-card-info"><span className="track-card-genre">{track.genre}</span><h3 onClick={()=>setSelected(track)}>{track.title}</h3><p>{track.artist}</p><div className="card-bottom"><span>{track.mood[0]}</span><button className="tiny-save saved" onClick={()=>toggle(track.id,active==='Liked songs'?liked:saved,active==='Liked songs'?setLiked:setSaved)}><X size={14}/></button></div></div></article>)}</div>{(active==='Liked songs'?liked.length:saved.length)===0&&<div className="empty-state">Your collection is waiting. Save a song that speaks to you.</div>}</section>
+            <section className="discovery-section library-section"><div className="section-heading compact"><div><span className="section-kicker">YOUR COLLECTION</span><h2>{active}</h2></div><span className="issue-number">{visibleTracks.length} SAVED</span></div><div className="track-grid">{visibleTracks.map((track,i)=><article className="track-card" key={track.id}><button className="cover-button" onClick={()=>setSelected(track)}><img src={track.cover} alt="Illustrative album artwork"/><span className="cover-play"><Play size={17} fill="currentColor"/></span></button><div className="track-card-info"><span className="track-card-genre">{track.genre}</span><h3 onClick={()=>setSelected(track)}>{track.title}</h3><p>{track.artist}</p><div className="card-bottom"><span>{track.mood[0]}</span><button className="tiny-save saved" onClick={()=>toggle(track.id,active==='Liked songs'?liked:saved,active==='Liked songs'?setLiked:setSaved)}><X size={14}/></button></div><a className="card-spotify-link" href={spotifySearchUrl(track)} target="_blank" rel="noreferrer"><Disc3 size={13}/> Listen on Spotify</a></div></article>)}</div>{(active==='Liked songs'?liked.length:saved.length)===0&&<div className="empty-state">Your collection is waiting. Save a song that speaks to you.</div>}</section>
           )}
 
           <section className="newsletter-section" id="newsletter"><div className="newsletter-mark"><Mail size={21}/></div><div className="newsletter-copy"><span className="section-kicker">THE DAILY FIVE</span><h2>Good music finds its way.</h2><p>Five considered discoveries, delivered when you want them. Always personal. Never noisy.</p></div><form className="newsletter-form" onSubmit={e=>{e.preventDefault();if(email.includes('@'))setSubscribed(true)}}><div className="email-input"><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Your email address"/><button aria-label="Subscribe"><Send size={16}/></button></div><small>{subscribed?<><Check size={12}/> You're on the list (demo state).</>:'A quiet little email. Unsubscribe whenever.'}</small></form></section>
