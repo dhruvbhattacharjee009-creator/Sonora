@@ -53,6 +53,8 @@ function spotifySearchUrl(track: Pick<Track, 'title' | 'artist'>) {
 
 function App() {
   const [active, setActive] = useState('Discover');
+  const [introVisible, setIntroVisible] = useState(true);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [selected, setSelected] = useState<Track>(tracks[0]);
   const [saved, setSaved] = useState<string[]>(() => JSON.parse(localStorage.getItem('sonora:saved') || '[]'));
   const [liked, setLiked] = useState<string[]>(() => JSON.parse(localStorage.getItem('sonora:liked') || '[]'));
@@ -67,6 +69,8 @@ function App() {
   const [tasteGenres, setTasteGenres] = useState(() => localStorage.getItem('sonora:taste:genres') || '');
   const [tasteMoods, setTasteMoods] = useState(() => localStorage.getItem('sonora:taste:moods') || '');
   const [tasteSounds, setTasteSounds] = useState(() => localStorage.getItem('sonora:taste:sounds') || '');
+
+  useEffect(() => { const timer = window.setTimeout(() => setIntroVisible(false), 2100); return () => window.clearTimeout(timer); }, []);
 
   useEffect(() => { localStorage.setItem('sonora:saved', JSON.stringify(saved)); }, [saved]);
   useEffect(() => { localStorage.setItem('sonora:liked', JSON.stringify(liked)); }, [liked]);
@@ -129,6 +133,7 @@ function App() {
 
   return (
     <div className="app-shell">
+      {introVisible && <div className="sonora-intro" role="status" aria-label="SONORA loading"><div className="intro-orbit intro-orbit-one"/><div className="intro-orbit intro-orbit-two"/><div className="intro-mark"><AudioLines size={35} strokeWidth={1.35}/></div><div className="intro-wordmark">SONORA<span>.</span></div><div className="intro-tagline">DISCOVER DEEPER. LISTEN CLOSER.</div><div className="intro-progress"><i/></div></div>}
       <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
           <div className="brand-mark"><AudioLines size={21} strokeWidth={1.8}/></div>
@@ -225,7 +230,7 @@ function App() {
           )}
 
           <section className="newsletter-section" id="newsletter"><div className="newsletter-mark"><Sparkles size={21}/></div><div className="newsletter-copy"><span className="section-kicker">THE DAILY FIVE · INSIDE SONORA</span><h2>Your next five discoveries, in one place.</h2><p>A personal music briefing built from your taste profile. No email address and no external delivery service — just open SONORA and explore.</p></div><button className="digest-open" type="button" onClick={()=>{setActive('Discover');setTasteSetupComplete(false)}}>Refine my taste <ChevronRight size={15}/></button></section>
-          <footer className="footer"><span>SONORA<span className="brand-dot">.</span> <small>MADE FOR THE MUSICALLY CURIOUS.</small></span><span>DISCOVER DEEPER. LISTEN CLOSER.</span></footer>
+          <footer className="footer"><span>SONORA<span className="brand-dot">.</span> <small>MADE FOR THE MUSICALLY CURIOUS.</small></span><button className="developer-link" type="button" onClick={()=>setAboutOpen(true)}>ABOUT THE DEVELOPER <ChevronRight size={13}/></button><span>DISCOVER DEEPER. LISTEN CLOSER.</span></footer>
         </div>
       </main>
 
@@ -238,6 +243,7 @@ function App() {
         <div className="rail-bottom"><div className="mini-stat"><span>DISCOVERED</span><b>01 <small>/ 05</small></b></div><div className="mini-stat"><span>YOUR MATCH</span><b>{selected.match || '—'}<small>{selected.match ? '%' : ' n/a'}</small></b></div></div>
         <div className="rail-footnote"><Headphones size={14}/> Good things take a little listening.</div>
       </aside>
+      {aboutOpen && <div className="about-backdrop" role="presentation" onClick={()=>setAboutOpen(false)}><section className="about-panel" role="dialog" aria-modal="true" aria-labelledby="about-title" onClick={e=>e.stopPropagation()}><button className="about-close" type="button" onClick={()=>setAboutOpen(false)} aria-label="Close developer information"><X size={18}/></button><div className="about-emblem"><AudioLines size={25}/></div><span className="section-kicker">THE PERSON BEHIND THE PROJECT</span><h2 id="about-title">A note from the developer.</h2><p className="about-name">Dhruv</p><p className="about-copy">I started SONORA with a simple idea: finding music should feel personal, thoughtful and exciting again. This project is my attempt to build a quieter kind of discovery experience—one that learns what you love, helps you explore beyond it, and explains why each song found its way to you.</p><p className="about-signoff">Thanks for listening, and for being part of the journey.</p><span className="about-credit">DESIGNED & BUILT WITH CURIOSITY · SONORA</span></section></div>}
     </div>
   );
 }
