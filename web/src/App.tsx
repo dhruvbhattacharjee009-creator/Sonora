@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import TasteQuestionnaire from './components/TasteQuestionnaire';
 import {
   AudioLines, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Compass,
-  Disc3, Headphones, Heart, Mail, Menu, Play, Search, Send, Sparkles,
+  Disc3, Headphones, Heart, Mail, Menu, Play, Search, Sparkles,
   Volume2, X
 } from 'lucide-react';
 
@@ -57,10 +57,6 @@ function App() {
   const [liked, setLiked] = useState<string[]>(() => JSON.parse(localStorage.getItem('sonora:liked') || '[]'));
   const [query, setQuery] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
-  const [email, setEmail] = useState('');
-  const [newsletterStatus, setNewsletterStatus] = useState<'idle'|'submitting'|'success'|'error'>('idle');
-  const [newsletterMessage, setNewsletterMessage] = useState('A quiet little email. Unsubscribe whenever.');
-  const [newsletterConsent, setNewsletterConsent] = useState(false);
   const [catalogueTracks, setCatalogueTracks] = useState<Track[]>([]);
   const [catalogueStatus, setCatalogueStatus] = useState<'idle'|'loading'|'ready'|'empty'|'error'>('idle');
   const [catalogueMessage, setCatalogueMessage] = useState('');
