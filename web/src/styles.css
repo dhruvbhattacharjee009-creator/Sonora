@@ -18,3 +18,5 @@
 
 /* Spotify is a listening destination; SONORA never hosts audio. */
 .spotify-listen{background:#1ed760;color:#07130a;text-decoration:none}.spotify-listen:hover{background:#42e47a;color:#07130a}.catalogue-link{font-size:8px;color:#a99a7e;text-decoration:none;white-space:nowrap}.catalogue-link:hover,.card-spotify-link:hover{color:#d5c19b;text-decoration:underline}.card-spotify-link{display:inline-flex;align-items:center;gap:5px;margin-top:9px;color:#a8d7b2;font-size:9px;text-decoration:none;width:max-content}.card-spotify-link:hover{color:#d5f2dc}
+
+.newsletter-form{display:grid;gap:8px}.newsletter-form .email-input button:disabled{opacity:.45;cursor:not-allowed}.newsletter-consent{display:flex;align-items:flex-start;gap:7px;color:#92928e;font-size:8px;line-height:1.45}.newsletter-consent input{accent-color:#d8bd91;flex:none;margin:1px 0 0}.newsletter-form small.newsletter-error{color:#e5a39b}.newsletter-form small.newsletter-success{color:#a8d7b2}
