@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import TasteQuestionnaire from './components/TasteQuestionnaire';
 import {
   AudioLines, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Compass,
   Disc3, Headphones, Heart, Mail, Menu, Play, Search, Send, Sparkles,
@@ -64,6 +65,8 @@ function App() {
   const [catalogueStatus, setCatalogueStatus] = useState<'idle'|'loading'|'ready'|'empty'|'error'>('idle');
   const [catalogueMessage, setCatalogueMessage] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
+  const [tasteSetupComplete, setTasteSetupComplete] = useState(() => localStorage.getItem('sonora:taste:complete') === 'true');
+  const [reportOpen, setReportOpen] = useState(false);
   const [tasteGenres, setTasteGenres] = useState(() => localStorage.getItem('sonora:taste:genres') || '');
   const [tasteMoods, setTasteMoods] = useState(() => localStorage.getItem('sonora:taste:moods') || '');
   const [tasteSounds, setTasteSounds] = useState(() => localStorage.getItem('sonora:taste:sounds') || '');
@@ -103,6 +106,7 @@ function App() {
             duration: record.duration_ms ? `${Math.floor(record.duration_ms/60000)}:${String(Math.floor((record.duration_ms%60000)/1000)).padStart(2,'0')}` : 'Duration unknown',
             match: profile.genres.length || profile.moods.length || profile.descriptors.length ? item.match_score : 0,
             reason: item.why_recommended,
+            signals: item.signals,
             story: 'No verified artist or recording story is available for this result yet. SONORA will only publish a creation story when it can attach reliable source evidence.',
             sound: 'Catalogue metadata found. SONORA has not yet verified musical characteristics for this recording.',
             sourceNote: 'Metadata supplied by MusicBrainz. Not a playable audio link.', providerUrl: record.provider_url
@@ -183,6 +187,8 @@ function App() {
             <div className="edition-note"><span className="edition-spark">✳</span><span>CURATED FOR THE<br/><b>CURIOUS LISTENER</b></span></div>
           </section>
 
+          {active === 'Discover' && !tasteSetupComplete && <TasteQuestionnaire onComplete={() => setTasteSetupComplete(true)} />}
+
           {active === 'Discover' && (
             <>
               <section className="feature-section">
@@ -196,6 +202,8 @@ function App() {
                     <div className="mood-row">{selected.mood.map(m=><span key={m}>{m}</span>)}</div>
                     <div className="feature-rule"/>
                     <div className="why-block"><div className="why-icon"><Sparkles size={15}/></div><div><h4>Why we think you'll love it</h4><p>{selected.reason}</p></div></div>
+                    <button className="report-toggle" type="button" onClick={()=>setReportOpen(!reportOpen)} aria-expanded={reportOpen}><span><Sparkles size={14}/> Open recommendation report</span><ChevronDown size={15}/></button>
+                    {reportOpen && <div className="recommendation-report"><strong>WHY THIS SONG?</strong><p>{selected.reason}</p>{selected.signals && <div className="report-signals">{(['genre','mood','sound'] as const).map(key=><div key={key}><span>{key==='genre'?'Genre overlap':key==='mood'?'Mood overlap':'Sound-description overlap'}</span><b>{Math.round((selected.signals?.[key] || 0)*100)}%</b></div>)}</div>}<small>Based on your answers and available MusicBrainz metadata. SONORA does not claim to have analysed the audio. Missing metadata is not counted as a match.</small></div>}
                     <div className="feature-actions"><a className="listen-button spotify-listen" href={spotifySearchUrl(selected)} target="_blank" rel="noreferrer"><Disc3 size={15}/> Listen on Spotify</a>{selected.providerUrl && <a className="catalogue-link" href={selected.providerUrl} target="_blank" rel="noreferrer">MusicBrainz record</a>}<button className={saved.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,saved,setSaved)} aria-label="Save track">{saved.includes(selected.id)?<Check size={17}/>:<Bookmark size={17}/>}</button><button className={liked.includes(selected.id)?'round-action selected':'round-action'} onClick={()=>toggle(selected.id,liked,setLiked)} aria-label="Like track">{liked.includes(selected.id)?<Heart size={17} fill="currentColor"/>:<Heart size={17}/>}</button></div>
 
                   </div>
