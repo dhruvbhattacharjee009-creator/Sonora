@@ -10,6 +10,7 @@ type Track = {
   id: string; title: string; artist: string; genre: string; mood: string[];
   cover: string; year: string; duration: string; match: number; reason: string;
   story: string; sound: string; sourceNote: string; providerUrl?: string;
+  signals?: { genre?: number; mood?: number; sound?: number; discovery?: number; known_artist?: boolean };
 };
 
 const tracks: Track[] = [
