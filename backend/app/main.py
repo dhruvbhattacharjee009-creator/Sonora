@@ -8,6 +8,7 @@ from app.catalog.musicbrainz import MusicBrainzCatalog
 from app.intelligence.engine import (
     MusicCandidate, TasteProfile, explain_recommendation, rank_candidate,
 )
+from app.editorial.stories import PUBLISHED_STORIES
 
 app = FastAPI(
     title="SONORA Intelligence",
@@ -134,9 +135,24 @@ def rank(request: RankRequest):
 
 @app.get("/v1/artist-story/schema")
 def artist_story_schema():
+    """Expose SONORA's claim-level evidence and editorial publishing contract."""
     return {
-        "required_fields": ["artist", "track", "summary", "sources"],
-        "source_policy": "Only publish claims supported by reliable source URLs.",
         "story_fields": ["artist_background", "song_creation", "recording_details", "credits"],
-        "verification": "unverified claims must be omitted or clearly labelled",
+        "claim_fields": ["text", "category", "verification_status", "sources"],
+        "source_fields": ["title", "publisher", "url", "published_at", "accessed_at", "evidence_note"],
+        "publishing_gate": "A published story must contain claims, and every claim must be verified and supported by an editor-reviewed source.",
+        "source_policy": "Source URLs are evidence leads, not automatic proof. Editorial review is required; unsupported claims are not published.",
+        "current_published_story_count": len(PUBLISHED_STORIES),
     }
+
+
+@app.get("/v1/stories/{recording_id}")
+def get_artist_story(recording_id: str):
+    """Return only editorially approved stories; never fabricate a fallback."""
+    story = PUBLISHED_STORIES.get(recording_id)
+    if story is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No editor-verified artist story is available for this recording yet.",
+        )
+    return story.model_dump(mode="json")
