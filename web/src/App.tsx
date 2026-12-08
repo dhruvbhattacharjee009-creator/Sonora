@@ -57,6 +57,14 @@ function App() {
   const [catalogueTracks, setCatalogueTracks] = useState<Track[]>([]);
   const [catalogueStatus, setCatalogueStatus] = useState<'idle'|'loading'|'ready'|'empty'|'error'>('idle');
   const [catalogueMessage, setCatalogueMessage] = useState('');
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [tasteGenres, setTasteGenres] = useState(() => localStorage.getItem('sonora:taste:genres') || '');
+  const [tasteMoods, setTasteMoods] = useState(() => localStorage.getItem('sonora:taste:moods') || '');
+  const [tasteSounds, setTasteSounds] = useState(() => localStorage.getItem('sonora:taste:sounds') || '');
+
+  useEffect(() => { localStorage.setItem('sonora:taste:genres', tasteGenres); }, [tasteGenres]);
+  useEffect(() => { localStorage.setItem('sonora:taste:moods', tasteMoods); }, [tasteMoods]);
+  useEffect(() => { localStorage.setItem('sonora:taste:sounds', tasteSounds); }, [tasteSounds]);
 
   useEffect(() => {
     const term = query.trim();
@@ -66,26 +74,40 @@ function App() {
       setCatalogueStatus('loading');
       try {
         const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-        const response = await fetch(`${base}/v1/catalog/search?q=${encodeURIComponent(term)}&limit=12`, { signal: controller.signal });
+        const profile = {
+          genres: tasteGenres.split(',').map(x => x.trim()).filter(Boolean),
+          moods: tasteMoods.split(',').map(x => x.trim()).filter(Boolean),
+          descriptors: tasteSounds.split(',').map(x => x.trim()).filter(Boolean),
+          known_artists: []
+        };
+        const response = await fetch(`${base}/v1/discover/search`, {
+          method: 'POST', signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: term, profile })
+        });
         if (!response.ok) throw new Error('Catalogue search is temporarily unavailable.');
         const payload = await response.json();
-        const mapped: Track[] = (payload.tracks || []).map((item: any, index: number) => ({
-          id: String(item.id), title: item.title, artist: item.artist, genre: (item.genres || []).slice(0,2).join(' / ') || 'Genre not tagged',
-          mood: ['Catalogue result'], cover: tracks[index % tracks.length].cover, year: item.release_date?.slice(0,4) || 'Release date unknown',
-          duration: item.duration_ms ? `${Math.floor(item.duration_ms/60000)}:${String(Math.floor((item.duration_ms%60000)/1000)).padStart(2,'0')}` : 'Duration unknown',
-          match: 0, reason: 'This is a catalogue search result, not a personalized recommendation. Add taste preferences to receive a reasoned match.',
-          story: 'No verified artist or recording story is available for this result yet. SONORA will only publish a creation story when it can attach reliable source evidence.',
-          sound: 'Catalogue metadata found. SONORA has not yet verified musical characteristics for this recording.',
-          sourceNote: 'Metadata supplied by MusicBrainz. Not a playable audio link.', providerUrl: item.provider_url
-        }));
-        setCatalogueTracks(mapped); setCatalogueStatus(mapped.length ? 'ready' : 'empty');
+        const mapped: Track[] = (payload.recommendations || []).map((item: any, index: number) => {
+          const record = item.catalogue;
+          return {
+            id: String(record.id), title: record.title, artist: record.artist, genre: (record.genres || []).slice(0,2).join(' / ') || 'Genre not tagged',
+            mood: ['Catalogue result'], cover: tracks[index % tracks.length].cover, year: record.release_date?.slice(0,4) || 'Release date unknown',
+            duration: record.duration_ms ? `${Math.floor(record.duration_ms/60000)}:${String(Math.floor((record.duration_ms%60000)/1000)).padStart(2,'0')}` : 'Duration unknown',
+            match: profile.genres.length || profile.moods.length || profile.descriptors.length ? item.match_score : 0,
+            reason: item.why_recommended,
+            story: 'No verified artist or recording story is available for this result yet. SONORA will only publish a creation story when it can attach reliable source evidence.',
+            sound: 'Catalogue metadata found. SONORA has not yet verified musical characteristics for this recording.',
+            sourceNote: 'Metadata supplied by MusicBrainz. Not a playable audio link.', providerUrl: record.provider_url
+          };
+        });
+        setCatalogueTracks(mapped); if (mapped.length) setSelected(mapped[0]); setCatalogueStatus(mapped.length ? 'ready' : 'empty');
         setCatalogueMessage(mapped.length ? `${mapped.length} catalogue matches · MusicBrainz metadata` : 'No catalogue matches found. Try another title or artist.');
       } catch (error) {
         if ((error as Error).name !== 'AbortError') { setCatalogueStatus('error'); setCatalogueMessage('Could not reach the catalogue service. Start the SONORA API or check its deployment URL.'); setCatalogueTracks([]); }
       }
     }, 350);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [query]);
+  }, [query, tasteGenres, tasteMoods, tasteSounds]);
 
   const visibleTracks = useMemo(() => {
     const source = query.trim().length >= 2 ? catalogueTracks : tracks;
@@ -112,10 +134,16 @@ function App() {
         </nav>
         <div className="side-divider"/>
         <div className="side-label">YOUR SOUND</div>
-        <div className="taste-card">
+        <button className="taste-card" type="button" onClick={() => setProfileOpen(!profileOpen)} aria-expanded={profileOpen}>
           <div className="taste-icon"><Sparkles size={16}/></div>
-          <div><strong>Taste profile</strong><span>Still getting to know you</span></div>
+          <div><strong>Taste profile</strong><span>{tasteGenres ? 'Your preferences are saved on this device' : 'Add a few preferences'}</span></div>
           <ChevronRight size={15} className="taste-arrow"/>
+        </button>
+        {profileOpen && <div className="taste-editor">
+          <label>Genres <input value={tasteGenres} onChange={e=>setTasteGenres(e.target.value)} placeholder="indie pop, dream pop"/></label>
+          <label>Moods <input value={tasteMoods} onChange={e=>setTasteMoods(e.target.value)} placeholder="dreamy, reflective"/></label>
+          <label>Sounds <input value={tasteSounds} onChange={e=>setTasteSounds(e.target.value)} placeholder="layered guitars, soft vocals"/></label>
+          <small>Separate preferences with commas. Stored only in this browser.</small>
         </div>
         <div className="side-spacer"/>
         <div className="newsletter-mini">
@@ -154,7 +182,7 @@ function App() {
                 <article className="feature-card">
                   <div className="feature-art-wrap"><img className="feature-art" src={selected.cover} alt="Atmospheric illustrative album artwork"/><div className="art-grain"/><div className="art-caption">SONORA<br/>DISCOVERY SERIES</div><div className="art-index">01 <span>/</span> 05</div></div>
                   <div className="feature-info">
-                    <div className="feature-topline"><span className="match-pill"><Sparkles size={12}/> {selected.match}% TASTE MATCH</span><span className="muted-small">{selected.id.startsWith('musicbrainz:') ? 'CATALOGUE RESULT' : 'DEMO PICK'}</span></div>
+                    <div className="feature-topline"><span className="match-pill"><Sparkles size={12}/> {selected.match ? `${selected.match}% TASTE MATCH` : 'CATALOGUE DISCOVERY'}</span><span className="muted-small">{selected.id.startsWith('musicbrainz:') ? 'CATALOGUE RESULT' : 'DEMO PICK'}</span></div>
                     <div className="track-meta">{selected.genre.toUpperCase()} <span>·</span> {selected.year}</div>
                     <h3>{selected.title}</h3><div className="artist-name">{selected.artist}</div>
                     <div className="mood-row">{selected.mood.map(m=><span key={m}>{m}</span>)}</div>
@@ -174,7 +202,7 @@ function App() {
                 <div className="track-grid">
                   {visibleTracks.filter(t=>t.id!==selected.id).map((track,i)=><article className="track-card" key={track.id}>
                     <button className="cover-button" onClick={()=>setSelected(track)}><img src={track.cover} alt="Illustrative album artwork"/><span className="cover-play"><Play size={17} fill="currentColor"/></span><span className="cover-number">0{i+2}</span></button>
-                    <div className="track-card-info"><div className="track-card-top"><span>{track.genre}</span><button className={saved.includes(track.id)?'tiny-save saved':'tiny-save'} onClick={()=>toggle(track.id,saved,setSaved)} aria-label="Save">{saved.includes(track.id)?<Check size={15}/>:<Bookmark size={15}/>}</button></div><h3 onClick={()=>setSelected(track)}>{track.title}</h3><p>{track.artist}</p><div className="card-bottom"><span>{track.mood[0]} · {track.duration}</span><span className="match-small">{track.match}% match</span></div></div>
+                    <div className="track-card-info"><div className="track-card-top"><span>{track.genre}</span><button className={saved.includes(track.id)?'tiny-save saved':'tiny-save'} onClick={()=>toggle(track.id,saved,setSaved)} aria-label="Save">{saved.includes(track.id)?<Check size={15}/>:<Bookmark size={15}/>}</button></div><h3 onClick={()=>setSelected(track)}>{track.title}</h3><p>{track.artist}</p><div className="card-bottom"><span>{track.mood[0]} · {track.duration}</span><span className="match-small">{track.match ? `${track.match}% match` : 'Catalogue'}</span></div></div>
                   </article>)}
                   {visibleTracks.length===0 && <div className="empty-state">Nothing in this collection yet. Save a discovery to start your vault.</div>}
                 </div>
@@ -197,7 +225,7 @@ function App() {
         <div className="rail-track"><span className="section-kicker">ON YOUR RADAR</span><h3>{selected.title}</h3><p>{selected.artist}</p><div className="rail-moods">{selected.mood.map(m=><span key={m}>{m}</span>)}</div></div>
         <div className="rail-divider"/>
         <div className="rail-insight"><div className="rail-insight-head"><Sparkles size={15}/><span>THE SONORA NOTE</span></div><p>{selected.sound}</p><div className="sound-bars">{Array.from({length:26},(_,i)=><i key={i} style={{height:`${12+((i*17+selected.id.length*11)%31)}px`}}/>)}</div><span className="rail-caption">A LITTLE CONTEXT FOR YOUR NEXT LISTEN</span></div>
-        <div className="rail-bottom"><div className="mini-stat"><span>DISCOVERED</span><b>01 <small>/ 05</small></b></div><div className="mini-stat"><span>YOUR MATCH</span><b>{selected.match}<small>%</small></b></div></div>
+        <div className="rail-bottom"><div className="mini-stat"><span>DISCOVERED</span><b>01 <small>/ 05</small></b></div><div className="mini-stat"><span>YOUR MATCH</span><b>{selected.match || '—'}<small>{selected.match ? '%' : ' n/a'}</small></b></div></div>
         <div className="rail-footnote"><Headphones size={14}/> Good things take a little listening.</div>
       </aside>
     </div>
