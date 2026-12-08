@@ -2,49 +2,49 @@
 
 **Discover deeper. Listen closer.**
 
-SONORA is being rebuilt as a native Android music-discovery app using **Kotlin and Jetpack Compose**. The React/Vite and Capacitor versions are retired as product targets; the new native app is the only Android direction.
+SONORA is a native Android music-discovery app built with **Kotlin and Jetpack Compose**. The React/Vite and Capacitor web client are retired; the Android app is the product.
 
-## Native Android foundation
+## Native app
 
-- Kotlin + Jetpack Compose UI, with native Android navigation and system integration.
-- Dark editorial visual system with bronze and muted-green accents.
-- Animated native opening screen and SONORA developer/about section.
-- Taste-profile setup for genres, moods and sound descriptors, stored locally on-device.
-- Native catalogue search client for the existing FastAPI recommendation endpoint.
-- Transparent recommendation explanations and an expandable report/story-status view.
-- Saved and liked collections, with local persistence.
-- Spotify search hand-off for real catalogue results; SONORA does not host or stream copyrighted audio.
-- Clear separation between illustrative sample cards and real MusicBrainz catalogue metadata.
+- Kotlin + Jetpack Compose screens and native Android navigation.
+- Editorial dark theme with bronze and muted-green accents.
+- Animated opening scene and developer/about section.
+- Taste profile for genres, moods and sound descriptors, stored locally on the device.
+- MusicBrainz recording search directly from Android over HTTPS, with a descriptive User-Agent and request throttling.
+- On-device recommendation report that compares user-entered taste terms with actual MusicBrainz community tags. It does not pretend those tags are audio analysis.
+- Saved tracks and liked tracks persisted locally.
+- Spotify search hand-off for real recordings; SONORA does not host or stream music.
+- MusicBrainz source link on each catalogue result.
+- No fabricated sample tracks or invented artist stories.
 
-## Build the Android app
+## Build
 
-The native project lives at the repository root:
-
-- `app/`: Android application module.
-- `app/src/main/java/com/sonora/music/MainActivity.kt`: Compose application entry point and screens.
-- `settings.gradle.kts`, `build.gradle.kts`: Kotlin/Android Gradle configuration.
-- `.github/workflows/android-native.yml`: builds a debug APK and runs Android unit-test tasks.
-
-Open the repository in Android Studio, or use the **SONORA Native Android** GitHub Actions workflow and download the `SONORA-Native-Android-APK` artifact after a successful run.
-
-For a connected catalogue search, deploy the existing FastAPI service and provide its HTTPS base URL at build time:
+Open this repository in Android Studio and build the `app` module, or run:
 
 ```bash
-gradle assembleDebug -PSONORA_API_BASE_URL=https://YOUR-API-HOST
+gradle assembleDebug
+gradle testDebugUnitTest
 ```
 
-The API base URL is compiled into the app. Do not put private API keys in the Android client. An empty API URL leaves catalogue search safely unavailable rather than silently using localhost.
+The **SONORA Native Android** GitHub Actions workflow builds a debug APK, runs unit tests, and uploads the `SONORA-Native-Android-APK` artifact.
 
-## Intelligence backend
+## App capabilities and honest limitations
 
-The FastAPI backend remains the metadata and recommendation service:
+- Catalogue search uses MusicBrainz metadata. MusicBrainz is not a music player and does not grant audio playback rights.
+- The app can open a Spotify search for the selected artist and recording. Spotify account linking and in-app streaming are not included.
+- Native on-device matching is based on exact overlap with MusicBrainz community tags. Those tags can be incomplete or user-contributed.
+- The optional FastAPI backend provides the richer deterministic ranking endpoint and evidence-gated story API. No public backend deployment is configured in this repository yet.
+- Artist stories are only shown when claims have been sourced and editorially reviewed. The published story catalogue is currently empty, so the app must not invent one.
+- Taste preferences, saved tracks and liked tracks remain on-device.
 
-- `backend/app/catalog/`: MusicBrainz metadata adapter.
-- `backend/app/intelligence/`: deterministic taste matching and explanations.
-- `backend/app/editorial/`: evidence-gated artist story models.
-- `backend/tests/`: backend tests.
+## Repository
 
-Run it locally:
+- `app/`: Kotlin Android application.
+- `backend/`: FastAPI catalogue, recommendation and evidence-gated editorial services.
+- `.github/workflows/android-native.yml`: Android APK build and unit-test workflow.
+- `.github/workflows/ci.yml`: backend test workflow.
+
+## Backend development
 
 ```bash
 cd backend
@@ -53,17 +53,4 @@ pytest
 uvicorn app.main:app --reload
 ```
 
-MusicBrainz records are metadata, not audio. The app must not imply that a metadata result is playable. Spotify actions open a search page so the listener can select the exact recording.
-
-## Trust and product constraints
-
-- Do not fabricate artist biographies, song origins, credits, listener counts or audio analysis.
-- Artist stories remain unpublished until every claim has reliable evidence and editorial review.
-- MusicBrainz metadata access must use a descriptive User-Agent and respect its one-request-per-second limit.
-- Spotify is a listening destination; account linking and direct streaming are not included.
-- The sample tracks in the native app are clearly labelled illustrative interface samples, not actual releases.
-- The app currently requires a deployed backend URL for live catalogue search. A release build must be tested with that service configured.
-
-## Migration status
-
-The native Kotlin app is now the active implementation. The old web source is retained temporarily as migration reference while native feature parity and backend deployment are completed; it is not used by the native Android APK workflow.
+MusicBrainz requests must remain below one request per second and identify SONORA with a descriptive User-Agent. Never add private API keys to the Android client.
