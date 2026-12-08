@@ -23,6 +23,10 @@ SONORA is an independent music-discovery product for web and Android (PWA-first)
 - Unit tests and CI workflow.
 - Clearly labelled illustrative demo catalogue; live catalogue integrations are intentionally not fabricated.
 
+## Android APK
+
+SONORA is packaged for Android with Capacitor. The GitHub Actions workflow `.github/workflows/android-apk.yml` builds an installable debug APK whenever web source changes are pushed to `main`, or when manually started. Open the workflow run and download the `SONORA-Android-debug-APK` artifact. This is a debug build for testing, not a Play Store-signed release. The Android shell bundles the web app; live catalogue search also needs a publicly deployed backend configured as `VITE_API_BASE_URL` at build time (the current default is local development).
+
 ## Run locally
 ### Web
 ```bash
