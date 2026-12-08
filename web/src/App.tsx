@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AudioLines, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Compass,
-  Disc3, Headphones, Heart, Mail, Menu, Music2, Play, Search, Send, Sparkles,
+  Disc3, Headphones, Heart, Mail, Menu, Play, Search, Send, Sparkles,
   Volume2, X
 } from 'lucide-react';
 
