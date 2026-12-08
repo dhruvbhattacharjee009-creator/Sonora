@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import httpx
 import os
+import re
 
 from app.catalog.musicbrainz import MusicBrainzCatalog
 from app.intelligence.engine import (
@@ -56,6 +57,64 @@ class RankRequest(BaseModel):
 class DiscoverySearchRequest(BaseModel):
     query: str = Field(min_length=2, max_length=120)
     profile: ProfileInput = Field(default_factory=ProfileInput)
+
+
+
+
+class NewsletterSubscribeRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    consent: bool
+
+
+@app.post("/v1/newsletter/subscribe")
+async def subscribe_newsletter(request: NewsletterSubscribeRequest):
+    """Start a Brevo double-opt-in flow; only confirmed addresses join the list."""
+    email = request.email.strip().lower()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    if not request.consent:
+        raise HTTPException(status_code=422, detail="Please confirm that you want to receive SONORA emails.")
+
+    api_key = os.getenv("BREVO_API_KEY", "").strip()
+    list_id = os.getenv("BREVO_LIST_ID", "").strip()
+    template_id = os.getenv("BREVO_DOI_TEMPLATE_ID", "").strip()
+    public_url = os.getenv("SONORA_PUBLIC_URL", "").strip()
+    if not all((api_key, list_id, template_id, public_url)):
+        raise HTTPException(
+            status_code=503,
+            detail="Newsletter signup is not configured yet. Please try again later.",
+        )
+    try:
+        list_number = int(list_id)
+        template_number = int(template_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail="Newsletter configuration is invalid.") from exc
+
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            response = await client.post(
+                "https://api.brevo.com/v3/contacts/doubleOptinConfirmation",
+                headers={"api-key": api_key, "accept": "application/json", "content-type": "application/json"},
+                json={
+                    "email": email,
+                    "includeListIds": [list_number],
+                    "templateId": template_number,
+                    "redirectionUrl": public_url,
+                    "contactPixelTrackingConsent": False,
+                },
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="The email service could not be reached. Please try again.") from exc
+
+    if response.status_code not in (201, 204):
+        raise HTTPException(
+            status_code=502,
+            detail="The email service could not accept this signup. Please check the address and try again.",
+        )
+    return {
+        "status": "confirmation_sent",
+        "message": "Check your inbox for a confirmation email. You will join the SONORA list after confirming.",
+    }
 
 
 @app.get("/health")
